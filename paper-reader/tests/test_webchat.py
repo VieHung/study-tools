@@ -201,6 +201,31 @@ def test_default_provider(monkeypatch):
     assert wc.default_provider(s) == "gemini"
 
 
+def test_switching_to_cli_cancels_pending_insert(app, tmp_path, monkeypatch):
+    from paper_reader.config import db_path
+    from paper_reader.db import Database
+    from paper_reader.ui.chat import AskPanel
+    monkeypatch.setitem(wc.PROVIDERS, "fake", fake(tmp_path, "<h1>Đăng nhập</h1>"))
+    s = Settings()
+    s.ai_provider, s.claude_cmd = "fake", "khong-co-lenh-nay"    # không bao giờ gọi claude thật từ test
+    panel = AskPanel(Database(db_path()), s)
+    panel.webchat._insert_timer.setInterval(10)
+    panel.show()
+    panel.input.setPlainText("hello")
+    seen = []
+    panel.webchat.status.connect(seen.append)
+    panel._send_or_stop()
+    assert panel.web_mode and any("Đang chèn" in t for t in seen)
+    panel.provider_box.select(wc.CLI)
+    wait(lambda: False, 1500)
+    assert panel.status.text() == ""                       # không báo “Chưa chèn được…” khi đã sang Claude Code
+    panel.webchat.status.emit("muộn")
+    assert panel.status.text() == ""
+    panel.webchat.shutdown()
+    import shiboken6
+    shiboken6.delete(panel)         # khung Claude Code cũng là một trang web: huỷ trước QApplication
+
+
 def test_panel_switches_and_builds_context(app, monkeypatch):
     from paper_reader.config import db_path
     from paper_reader.db import Database

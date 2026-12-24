@@ -448,7 +448,7 @@ class WebChatMixin:
         self._cli_texts = (self.input.placeholderText(), self.new_btn.text())
         self.provider_box = ProviderBox(self.settings)
         self.webchat = WebChat()
-        self.webchat.status.connect(self.status.setText)
+        self.webchat.status.connect(lambda t: self.web_mode and self.status.setText(t))
         area.addWidget(self.webchat, 1)
         self.browser_btn = QPushButton("Trình duyệt ↗")
         self.browser_btn.setToolTip("Mang câu hỏi đang gõ (kèm ngữ cảnh) sang trình duyệt của máy, nơi bạn đã đăng nhập sẵn.\n"
@@ -478,6 +478,7 @@ class WebChatMixin:
             else:
                 self.webchat.provider = self.provider_box.provider    # tải khi khung hiện ra
         else:
+            self.webchat._cancel_insert()       # câu đang chờ chèn vào trang web không còn ý nghĩa
             self.input.setPlaceholderText(self._cli_texts[0])
             self.new_btn.setText(self._cli_texts[1])
 

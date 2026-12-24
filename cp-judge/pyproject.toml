@@ -1,6 +1,6 @@
 [project]
 name = "cp-judge"
-version = "0.2.1"
+version = "0.2.2"
 description = "Local VNOI-style judge + Claude Code engine for generating problems/tests (Vietnamese UI)"
 readme = "README.md"
 authors = [

@@ -11,7 +11,7 @@
     --bg: #ffffff; --fg: #1f2328; --muted: #6b7078; --border: #e3e3df; --card: #f6f6f4;
     --accent: #2f6feb; --user-bg: #2f6feb; --user-fg: #ffffff; --code: #f0f0ee; --chip: #eef3fd;
   }
-  body.dark {
+  :root.dark {
     --bg: #26272b; --fg: #e3e5e8; --muted: #9aa0a8; --border: #3a3c42; --card: #2e3035;
     --accent: #5b9dff; --user-bg: #3b6fd8; --user-fg: #ffffff; --code: #1f2023; --chip: #2c3445;
   }
@@ -94,7 +94,7 @@ function render(md) {
 function atBottom() { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 60; }
 function scrollEnd(force) { if (force || atBottom()) window.scrollTo(0, document.body.scrollHeight); }
 
-function setTheme(dark) { document.body.classList.toggle('dark', !!dark); }
+function setTheme(dark) { document.documentElement.classList.toggle('dark', !!dark); }
 
 function showEmpty(title) {
   log.innerHTML = `<div class="empty"><b>Claude cho đề này</b><br>${esc(title || '')}<br><br>

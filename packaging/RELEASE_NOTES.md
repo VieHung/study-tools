@@ -1,10 +1,8 @@
-Sửa phần **Hỏi AI** của cả ba app.
+Sửa lỗi hiển thị ở cả ba app.
 
-- **ChatGPT không còn tự gửi**: nút *Trình duyệt ↗* giờ chỉ điền sẵn câu hỏi để bạn xem lại; bản 0.2.0 mở link khiến ChatGPT gửi luôn.
-- **Để trống ô câu hỏi vẫn hỏi được** khi đã có sẵn thứ để hỏi: đoạn PDF đang chọn, các câu vừa làm sai, bài vừa chấm.
-- **Trang đăng nhập có lời nhắc** khi passkey không dùng được trong app và cách làm thay.
-- Nút *Trình duyệt ↗* nói rõ là chỉ một chiều: đăng nhập và câu trả lời bên đó không chuyển về app.
-- Ô chọn Claude / ChatGPT / Gemini không còn bị cắt chữ khi phóng to.
+- **Chế độ tối phủ kín khung**: khung *Hỏi AI*, đề bài và trang làm đề không còn bị trắng phần dưới khi nội dung ngắn.
+- **Không còn thông báo sót lại**: chuyển từ ChatGPT / Gemini / Claude web sang Claude Code thì dòng "Chưa chèn được…" biến mất.
+- **Windows**: lưu đề và bài chắc chắn hơn khi phần mềm diệt virus đang giữ file.
 
 | | Windows 10/11 x64 | Linux x86-64 (glibc ≥ 2.35) |
 |---|---|---|
