@@ -175,6 +175,7 @@ class Runner:
         web.show_provider(wc.PROVIDERS["claude"])
         try:
             self.wait("tải claude.ai", lambda: "claude" in web.web.url().host() and web.web.title(), 25)
+            self.wait("claude.ai có nội dung", lambda: self.js(web.web, "document.body ? document.body.innerText.trim().length : 0") > 40, 25)
             self.log["claude.ai"] = web.web.title()
         except TimeoutError:
             self.log["claude.ai"] = "không tải được (mạng của máy kiểm thử)"
