@@ -8,6 +8,10 @@ Ba app desktop phục vụ việc học, chạy trên máy của bạn, giao di�
 | [**Quiz Judge**](quiz-judge) | Luyện đề trắc nghiệm / điền số / điền ngắn / ghép cặp: chấm ngay, thi thử tính giờ, ôn tập ngắt quãng |
 | [**CP Judge**](cp-judge) | Chấm bài lập trình thi đấu: lưu file là chấm (AC/WA/TLE/MLE/RE), clone đề từ VNOJ / Codeforces / AtCoder, sinh test có kiểm chứng |
 
+| Paper Reader | Quiz Judge | CP Judge |
+|---|---|---|
+| ![Paper Reader: đọc PDF, hỏi Claude ngay bên cạnh](docs/img/paper-reader.png) | ![Quiz Judge: luyện tập, chấm từng câu](docs/img/quiz-judge.png) | ![CP Judge: lưu file là chấm](docs/img/cp-judge.png) |
+
 ## Tải về
 
 Vào trang **[Releases](../../releases/latest)**.
