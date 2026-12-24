@@ -34,6 +34,13 @@ class JudgeReport:
         return asdict(self)
 
 
+def _exit_text(code: int) -> str:
+    """Windows báo crash bằng mã NTSTATUS (0xC0000005…) thay cho signal."""
+    names = {0xC0000005: "truy cập bộ nhớ sai", 0xC0000094: "chia cho 0", 0xC00000FD: "tràn stack"}
+    u = code & 0xFFFFFFFF
+    return str(code) if u < 0xC0000000 else f"0x{u:08X}" + (f" ({names[u]})" if u in names else "")
+
+
 def judge_one(p: Problem, argv: list[str], case, static_mb: float = 0.0) -> tuple[TestVerdict, bytes]:
     r = runner.run(argv, case.input.read_bytes(), p.time_limit_ms, p.memory_mb, cwd=p.dir)
     if r.status == "re" and static_mb > p.memory_mb:
@@ -47,7 +54,7 @@ def judge_one(p: Problem, argv: list[str], case, static_mb: float = 0.0) -> tupl
         v = "AC" if ok else "WA"
     else:
         v = RUNNER_TO_VERDICT[r.status]
-        detail = f"exit {r.exit_code}" if r.exit_code is not None else f"signal {r.signal}"
+        detail = f"exit {_exit_text(r.exit_code)}" if r.exit_code is not None else f"signal {r.signal}"
         msg = detail if v != "TLE" else f"> {p.time_limit_ms}ms"
         if r.stderr.strip():
             msg += "\n" + r.stderr.strip()[:500]

@@ -51,6 +51,21 @@ def test_side_panels_and_quiz_width(win):
     assert all(s > 0 for s in win.split.sizes())
 
 
+def test_side_widths_shrink_and_return(win):
+    win._side_w = {0: 320, 2: 420}
+    win._fit_sides()
+    spin(30)
+    before = win.split.sizes()
+    assert (before[0], before[2]) == (320, 420)
+    for width in (700, 1010, 1440):
+        win.resize(width, 700)
+        spin(60)
+        assert win.view.width() >= 380
+    assert win.split.sizes() == before                  # thu hẹp rồi mở rộng: cột về đúng độ rộng cũ
+    win.close()
+    assert win.settings.side_widths == [320, 420]
+
+
 def test_page_has_no_horizontal_overflow(win):
     win.view.start("practice")
     for width in (900, 520, 420):

@@ -41,6 +41,7 @@ class RunResult:
     signal: int | None
     truncated: bool
     pgid: int = 0     # = pid của tiến trình (trên Linux cũng là process group)
+    peak_mb: int = 0
 
 
 def compile_source(src: Path, flags: str | None = None) -> Compiled:
@@ -62,20 +63,30 @@ def compile_source(src: Path, flags: str | None = None) -> Compiled:
     tmp = cache / (f"{key}.{os.getpid()}.{threading.get_ident()}.tmp" + (".exe" if WIN else ""))
     try:
         # dùng đường dẫn đầy đủ: Windows tìm lệnh trong thư mục của app trước PATH
-        p = subprocess.run([shutil.which("g++") or "g++", *shlex.split(flags), "-x", "c++", str(src), "-o", str(tmp),
-                            *LINK_FLAGS], capture_output=True, text=True, encoding="utf-8", errors="replace",
-                           timeout=120, **NO_WINDOW)
+        p = _gxx([shutil.which("g++") or "g++", *shlex.split(flags), "-x", "c++"], src, code, tmp)
     except FileNotFoundError:
         return Compiled(False, [], NO_GXX)
     except subprocess.TimeoutExpired:
         tmp.unlink(missing_ok=True)
         return Compiled(False, [], "Biên dịch quá 120 giây.")
-    log = (p.stderr or "")[-20000:]
+    log = p.stderr.decode("utf-8", "replace").replace("\r\n", "\n")[-20000:]
     if p.returncode != 0:
         tmp.unlink(missing_ok=True)
         return Compiled(False, [], log or f"g++ thoát với mã {p.returncode}")
     os.replace(tmp, exe)
     return Compiled(True, [str(exe)], log)
+
+
+def _gxx(cmd: list[str], src: Path, code: bytes, out: Path) -> subprocess.CompletedProcess:
+    if not WIN:
+        return subprocess.run([*cmd, str(src), "-o", str(out)], capture_output=True, timeout=120)
+    # MinGW không mở được đường dẫn có dấu tiếng Việt (vd C:\\Users\\Hùng): đưa code qua stdin, chạy trong thư mục
+    # cache với tên file ASCII, và cho file tạm của gcc nằm luôn ở đó.
+    inc = ["-I", str(src.parent)] if str(src.parent).isascii() else []
+    p = subprocess.run([*cmd, *inc, "-", "-o", out.name, *LINK_FLAGS], input=code, capture_output=True, timeout=120,
+                       cwd=out.parent, env={**os.environ, "TMP": ".", "TEMP": "."}, **NO_WINDOW)
+    p.stderr = p.stderr.replace(b"<stdin>", src.name.encode("utf-8"))
+    return p
 
 
 def static_memory_mb(exe: str | Path) -> float:
@@ -221,4 +232,6 @@ def run(argv: list[str], stdin: bytes, time_limit_ms: int, memory_mb: int,
         st = "re"
     else:
         st = "ok"
-    return RunResult(st, elapsed_ms, bytes(out), stderr, code, sig, state["truncated"], proc.pid)
+    # Windows: stdout ở chế độ text đổi \n thành \r\n → trả về như trên các judge
+    data = bytes(out).replace(b"\r\n", b"\n") if WIN else bytes(out)
+    return RunResult(st, elapsed_ms, data, stderr, code, sig, state["truncated"], proc.pid, peak >> 20)

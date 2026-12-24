@@ -4,8 +4,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
-from PySide6.QtCore import QByteArray, QSize, Qt, QTimer, QUrl
-from PySide6.QtGui import QAction, QDesktopServices, QKeySequence, QShortcut
+from PySide6.QtCore import QByteArray, QEvent, QSize, Qt, QTimer, QUrl
+from PySide6.QtGui import QAction, QDesktopServices, QGuiApplication, QKeySequence, QShortcut
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox, QDockWidget, QFileDialog, QHBoxLayout,
                                QInputDialog, QLabel, QLineEdit, QListView, QListWidget, QListWidgetItem, QMainWindow,
                                QMenu, QMessageBox, QPushButton, QSizePolicy, QSpinBox, QStackedWidget, QTabWidget,
@@ -19,7 +19,7 @@ from .dialogs import AddResultDialog, FetchDialog, PaperInfoDialog, SettingsDial
 from .chat import AskPanel
 from .panels import GlossaryPanel, NotesPanel, TermPanel
 from .pdfview import PdfView
-from .responsive import SidePanels, ToolbarOverflow, resize_to_screen
+from .responsive import SidePanels, ToolbarOverflow, fit_side_widths, resize_to_screen, valid_widths
 from .tasks import run_task
 from .theme import apply_theme, resolve_dark
 
@@ -391,7 +391,10 @@ class MainWindow(QMainWindow):
         self.docks = {0: self.left, 1: self.right}
         self.panels = SidePanels(self, lambda i: not self.docks[i].isHidden(), self._set_dock,
                                  [0, 1], wide=1060, mid=720)
-        self._dock_w = {0: 300, 1: 400}     # độ rộng cột trước khi tự gập
+        self._dock_w = dict(enumerate(valid_widths(settings.side_widths)))     # độ rộng người dùng muốn
+        self._last_w, self._fitting = 0, False
+        for d in self.docks.values():
+            d.installEventFilter(self)
         self.ask_panel.set_dark(self.dark)
         self._build_toolbar()
         self.statusBar().showMessage("Sẵn sàng")
@@ -417,7 +420,7 @@ class MainWindow(QMainWindow):
         self.a_left.setText("◧ Thư viện")
         self.a_left.setShortcut(QKeySequence("Ctrl+B"))
         self.a_left.setToolTip("Ẩn/hiện thư viện (Ctrl+B)")
-        self.a_left.triggered.connect(lambda _on: self.panels.user_toggled(0))
+        self.a_left.triggered.connect(lambda _on: self._dock_toggled(0))
         tb.addAction(self.a_left)
         tb.addSeparator()
         a_open = self._act("Mở PDF", self.open_file, "Ctrl+O", "Mở file PDF trên máy")
@@ -477,7 +480,7 @@ class MainWindow(QMainWindow):
         self.a_right.setText("Công cụ ◨")
         self.a_right.setShortcut(QKeySequence("Ctrl+J"))
         self.a_right.setToolTip("Ẩn/hiện bảng công cụ: dịch, ghi chú, sổ thuật ngữ, hỏi AI (Ctrl+J)")
-        self.a_right.triggered.connect(lambda _on: self.panels.user_toggled(1))
+        self.a_right.triggered.connect(lambda _on: self._dock_toggled(1))
         tb.addAction(self.a_right)
         # số nhỏ = bị dồn vào “⋯” trước; hai nút ẩn/hiện cột và ô số trang luôn hiện
         self.overflow = ToolbarOverflow(tb, [
@@ -607,25 +610,48 @@ class MainWindow(QMainWindow):
         self.page_total.setText(f"/ {total}")
 
     # ---- actions from viewer ---------------------------------------------
+    def showEvent(self, ev):  # noqa: N802
+        super().showEvent(ev)
+        QTimer.singleShot(0, self, self._fit_docks)       # lần bố trí đầu của Qt chưa theo độ rộng đã lưu
+
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         self.panels.resized(ev.size().width())
+        self._fit_docks()
+        self._last_w = self.width()
+
+    def eventFilter(self, obj, ev):  # noqa: N802
+        # người dùng kéo vạch chia (cột đổi cỡ, cửa sổ thì không) → nhớ độ rộng mới
+        if (ev.type() == QEvent.Resize and not self._fitting and self.width() == self._last_w
+                and QGuiApplication.mouseButtons() & Qt.LeftButton):
+            for i, d in self.docks.items():
+                if obj is d and d.width() > 100:
+                    self._dock_w[i] = d.width()
+        return super().eventFilter(obj, ev)
+
+    def _fit_docks(self):
+        opened = [i for i, d in self.docks.items() if not d.isHidden()]
+        w = fit_side_widths(self.width(), {i: self._dock_w[i] for i in opened}, center=420)
+        self._fitting = True
+        try:
+            self.resizeDocks([self.docks[i] for i in opened], [w[i] for i in opened], Qt.Horizontal)
+        finally:
+            self._fitting = False
+
+    def _dock_toggled(self, i: int):
+        self.panels.user_toggled(i)
+        self._fit_docks()
 
     def _set_dock(self, i: int, on: bool):
         d = self.docks[i]
         if on == (not d.isHidden()):
             return
-        if not on:
-            if self.isVisible() and d.width() > 100:
-                self._dock_w[i] = d.width()
-            d.hide()
-            return
-        d.show()
-        self.resizeDocks([d], [min(self._dock_w[i], int(self.width() * (0.27 if i == 0 else 0.36)))], Qt.Horizontal)
+        d.setVisible(on)
+        self._fit_docks()
 
     def _show_side(self, widget):
         self.right.show()
-        self.panels.user_toggled(1)
+        self._dock_toggled(1)
         self.side.setCurrentWidget(widget)
 
     def _translate(self, text):
@@ -775,6 +801,7 @@ class MainWindow(QMainWindow):
                 w.save_state()
         self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
         self.panels.restore_for_save()
+        self.settings.side_widths = [self._dock_w[0], self._dock_w[1]]
         self.settings.window_state = bytes(self.saveState().toBase64()).decode()
         self.settings.save()
         super().closeEvent(ev)

@@ -126,7 +126,7 @@ def gen_input(p: Problem, seed: int, args: list[str]) -> bytes:
         raise GenError(f"gen.py chạy quá 60 giây (seed {seed})") from e
     if r.returncode != 0:
         raise GenError(f"gen.py lỗi (seed {seed}):\n{r.stderr.decode('utf-8', 'replace')[-2000:]}")
-    return r.stdout
+    return r.stdout.replace(b"\r\n", b"\n")
 
 
 def _run_ref(argv: list[str], inp: bytes, what: str) -> bytes:

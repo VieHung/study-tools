@@ -108,8 +108,10 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update -q
-          # chỉ màn hình ảo + thứ mà một máy desktop luôn có; còn lại phải nằm trong AppImage
-          sudo apt-get install -yq --no-install-recommends xvfb libegl1 libgl1 libfontconfig1 fonts-noto-core
+          # chỉ màn hình ảo + thứ mà một máy desktop luôn có (đồ hoạ, âm thanh, font, GLib); còn lại phải nằm trong AppImage
+          snd=libasound2t64; [ "$ImageOS" = ubuntu22 ] && snd=libasound2
+          sudo apt-get install -yq --no-install-recommends xvfb libegl1 libgl1 libgbm1 libfontconfig1 libharfbuzz0b \
+            libx11-xcb1 libsm6 libglib2.0-0 $snd fonts-noto-core
           chmod +x out/*.AppImage
           command -v fusermount3 fusermount || export APPIMAGE_EXTRACT_AND_RUN=1
           QT_OPENGL=software xvfb-run -a -s "-screen 0 1400x900x24" out/*.AppImage --self-test smoke > smoke.log 2>&1 || code=$?

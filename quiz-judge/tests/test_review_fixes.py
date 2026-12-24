@@ -3,6 +3,7 @@ trọng số GIFT, regex + ignore_*, ghép cặp có khoảng trắng."""
 import json
 import shutil
 import subprocess
+import sys
 
 import pytest
 from pydantic import TypeAdapter
@@ -66,7 +67,7 @@ def test_permissions_deny_json_confirm_and_sources():
 def test_qj_pdf_render_only_inside_library(tmp_lib, tmp_path, capsys):
     pdf = tmp_path / "a.pdf"
     # PDF tối thiểu 1 trang
-    subprocess.run(["python3", "-c", "import sys;sys.stdout.write('%PDF-1.1\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj "
+    subprocess.run([sys.executable, "-c", "import sys;sys.stdout.write('%PDF-1.1\\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj "
                     "2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj 3 0 obj<</Type/Page/Parent 2 0 R/MediaBox[0 0 200 200]>>"
                     "endobj\\ntrailer<</Root 1 0 R>>\\n%%EOF')"], stdout=pdf.open("w"), check=True)
     (tmp_lib / "t" / ".qj").mkdir(parents=True)

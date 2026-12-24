@@ -1,4 +1,5 @@
 import os
+import sys
 import time
 
 import pytest
@@ -58,6 +59,20 @@ def test_tle(tmp_lib, tmp_path):
     assert time.monotonic() - t < 2
 
 
+@pytest.mark.skipif(sys.platform != "win32", reason="Job Object của Windows")
+def test_tle_kills_children_windows(tmp_lib, tmp_path):
+    import ctypes
+    c = cpp(tmp_path, "#include <process.h>\nint main(int n, char** a){ if(n>1){ cout << _getpid() << endl; while(1); }"
+                      "_spawnl(_P_NOWAIT, a[0], a[0], \"x\", NULL); while(1); }")
+    r = runner.run(c.argv, b"", 2000, 256)
+    assert r.status == "tle" and int(r.stdout) > 0
+    time.sleep(0.2)
+    k = ctypes.windll.kernel32
+    h = k.OpenProcess(0x100000, False, int(r.stdout))        # SYNCHRONIZE
+    assert not h or k.WaitForSingleObject(h, 0) == 0         # không còn, hoặc đã kết thúc
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="fork / process group")
 def test_tle_kills_children(tmp_lib, tmp_path):
     c = cpp(tmp_path, "int main(){ fork(); volatile int x=0; while(1) x++; }")
     r = runner.run(c.argv, b"", 300, 256)
@@ -76,13 +91,15 @@ def test_re_exit_code(tmp_lib, tmp_path):
 def test_re_segv(tmp_lib, tmp_path):
     c = cpp(tmp_path, "int main(){ volatile int* p = nullptr; *p = 1; }")
     r = runner.run(c.argv, b"", 1000, 256)
-    assert r.status == "re" and r.signal == 11
+    assert r.status == "re"
+    assert r.signal == 11 or (sys.platform == "win32" and r.exit_code & 0xFFFFFFFF == 0xC0000005)
 
 
 def test_mle(tmp_lib, tmp_path):
-    c = cpp(tmp_path, "int main(){ vector<char> v(512u<<20, 1); cout << (int)v[12345]; }")
+    c = cpp(tmp_path, "int main(){ size_t n = 512u<<20; volatile char* p = new char[n];"
+                      "for (size_t i = 0; i < n; i += 4096) p[i] = 1; cout << (int)p[12345]; }")
     r = runner.run(c.argv, b"", 2000, 256)
-    assert r.status == "mle"
+    assert r.status == "mle", r
 
 
 def test_deep_recursion_ok(tmp_lib, tmp_path):

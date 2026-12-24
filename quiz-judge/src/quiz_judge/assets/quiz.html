@@ -324,7 +324,7 @@ function srsCard(d) {
   const b = d.boxes || {}, tot = Math.max(1, d.unseen, ...Object.values(b));
   const col = (label, n, cls) => `<div class="${cls || ''}" title="${esc(label)}: ${n} câu"><b>${n}</b>
     <span style="height:${Math.round(46 * n / tot)}px"></span>${esc(label)}</div>`;
-  return `<div class="card"><div class="row"><b class="grow">Ôn tập ngắt quãng</b>
+  return `<div class="card"><div class="row"><b class="grow" style="flex-basis:auto">Ôn tập ngắt quãng</b>
       <span class="muted">${d.due ? `<b style="color:var(--accent)">${d.due}</b> câu đến hạn hôm nay` : 'Hôm nay không có câu đến hạn'}
       · ${d.noted} câu có ghi chú</span></div>
     <div class="boxes">${col('Chưa học', d.unseen, 'unseen')}${[1, 2, 3, 4, 5].map(k => col('Hộp ' + k, b[k] || 0)).join('')}</div>

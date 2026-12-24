@@ -55,9 +55,11 @@ class Runner:
             self.shot("loi")
         (self.out / "result.json").write_text(json.dumps({"ok": ok, "app": self.app, **self.log}, ensure_ascii=False,
                                                          indent=2), encoding="utf-8")
+        if not ok:
+            os._exit(1)             # đang dở giữa chừng: đóng cửa sổ có thể bật hộp thoại hỏi
         from PySide6.QtWidgets import QApplication
         self.w.close()
-        QApplication.exit(0 if ok else 1)
+        QApplication.exit(0)
 
     # ---- tiện ích
     def wait(self, what: str, cond, secs: float = 40):
@@ -75,7 +77,7 @@ class Runner:
 
     def js(self, web, code: str):
         box = []
-        web.page().runJavaScript(code, 0, box.append)
+        getattr(web, "web", web).page().runJavaScript(code, 0, box.append)     # QuizView bọc web view trong .web
         self.wait("js", lambda: box, 15)
         return box[0]
 

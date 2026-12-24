@@ -48,9 +48,22 @@ DROP = re.compile(r"(\.debug\.(pak|bin)|pymupdf/layout/.*|qtwebengine_devtools_r
 LOCALE = re.compile(r"qtwebengine_locales/(?!(vi|en-US)\.pak$)")
 
 
+# AppImage: không gói các thư viện phải khớp với driver đồ hoạ / desktop của máy (gói bản cũ là hỏng trên distro mới):
+# danh sách chuẩn của AppImage (pkg2appimage/excludelist) + bộ GLib/GTK/Wayland (plugin GTK của Qt dùng GTK của máy,
+# máy không có thì Qt tự bỏ qua).
+HOST_LIBS = re.compile(r"""^lib(
+    stdc\+\+|gcc_s|GL|EGL|GLX|GLdispatch|OpenGL|drm|glapi|gbm|xcb|X11|X11-xcb|xcb-dri[23]|asound|jack|pipewire-0\.3|
+    fontconfig|freetype|harfbuzz|fribidi|com_err|expat|gpg-error|ICE|SM|usb-1\.0|uuid|z|gmp|
+    wayland-(client|server|cursor|egl)|
+    (glib|gobject|gio|gmodule|gthread)-2\.0|mount|blkid|selinux|pcre2-8|
+    gtk-3|gdk-3|gdk_pixbuf-2\.0|pango.*|cairo.*|pixman-1|atk.*|atspi|epoxy|thai|datrie|graphite2
+    )\.so""", re.X)
+
+
 def slim(toc):
     """Bỏ file gỡ lỗi, DevTools, ngôn ngữ không dùng của Chromium và mô hình bố cục của pymupdf (~110 MB)."""
-    return [t for t in toc if not DROP.search(t[0].replace("\\", "/")) and not LOCALE.search(t[0].replace("\\", "/"))]
+    toc = [t for t in toc if not DROP.search(t[0].replace("\\", "/")) and not LOCALE.search(t[0].replace("\\", "/"))]
+    return [t for t in toc if not (sys.platform == "linux" and HOST_LIBS.match(Path(t[0]).name))]
 
 
 parts = []

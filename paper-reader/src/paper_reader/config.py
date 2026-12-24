@@ -51,6 +51,7 @@ class Settings:
     default_color: str = "#ffd54f"
     window_geometry: str = ""
     window_state: str = ""
+    side_widths: list = field(default_factory=lambda: [300, 400])  # cột trái, cột phải
 
     @classmethod
     def load(cls) -> "Settings":

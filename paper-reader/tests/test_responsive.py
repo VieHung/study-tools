@@ -62,7 +62,23 @@ def test_panel_closed_by_user_stays_closed(win):
     assert win.left.isHidden() and not win.right.isHidden()
 
 
+def test_dock_widths_shrink_and_return(win):
+    assert (win.left.width(), win.right.width()) == (300, 400)
+    win._dock_w = {0: 330, 1: 430}
+    win._fit_docks(); spin(30)
+    assert (win.left.width(), win.right.width()) == (330, 430)
+    win.resize(560, 640); spin(50)
+    win.resize(1080, 700); spin(50)
+    assert win.current_view().width() >= 400
+    win.resize(1500, 900); spin(50)
+    assert (win.left.width(), win.right.width()) == (330, 430)      # thu hẹp rồi mở rộng: về đúng độ rộng cũ
+    win.close()
+    assert win.settings.side_widths == [330, 430]
+
+
 def test_toolbar_overflow_keeps_every_action_reachable(win):
+    wide = max(1500, win.overflow._measure() + 40)          # font Windows rộng hơn
+    win.resize(wide, 900); spin(80)
     everything = shown(win)
     assert not win.overflow.more.isVisible()
     win.resize(520, 640); spin(80)
@@ -72,7 +88,7 @@ def test_toolbar_overflow_keeps_every_action_reachable(win):
     win.overflow._fill_menu()
     assert everything - now - {""} <= {a.text() for a in win.overflow.menu.actions()}
     assert win.a_export in win.actions()                    # phím tắt vẫn thuộc cửa sổ
-    win.resize(1500, 900); spin(80)
+    win.resize(wide, 900); spin(80)
     assert shown(win) == everything
     assert not win.overflow.more.isVisible()
 

@@ -1,4 +1,5 @@
 import os
+import shutil
 
 from cp_judge import problem
 from cp_judge.judge import JudgeReport, TestVerdict
@@ -24,4 +25,4 @@ def test_child_env_has_cpj_and_library(tmp_lib):
     env = child_env()
     assert env["CPJ_HOME"] == str(tmp_lib)
     first = env["PATH"].split(os.pathsep)[0]
-    assert os.path.exists(os.path.join(first, "cpj"))
+    assert shutil.which("cpj", path=first)

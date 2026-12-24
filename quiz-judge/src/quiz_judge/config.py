@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import json
 import os
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .proc import base_data_dir
@@ -34,6 +34,7 @@ class Settings:
     ai_provider: str = ""  # "" = tự chọn | claude-cli | claude | chatgpt | gemini (chat web)
     window_geometry: str = ""
     window_state: str = ""
+    side_widths: list = field(default_factory=lambda: [300, 400])  # cột trái, cột phải
 
     @staticmethod
     def default_library() -> Path:

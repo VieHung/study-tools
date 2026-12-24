@@ -249,6 +249,20 @@ class SidePanels(QObject):
         self.auto_closed.clear()
 
 
+def fit_side_widths(total: int, want: dict[int, int], center: int = 400, least: int = 200) -> dict[int, int]:
+    """Độ rộng thật của các cột đang mở: đúng ý người dùng nếu đủ chỗ, chật thì co đều để khung giữa còn ≥ `center`."""
+    room, need = max(0, total - center), sum(want.values())
+    if need <= room:
+        return dict(want)
+    return {i: max(min(w, least), w * room // need) for i, w in want.items()}
+
+
+def valid_widths(saved, default: tuple[int, int] = (300, 400)) -> list[int]:
+    """Hai độ rộng đọc từ settings.json; sai kiểu hoặc vô lý thì dùng mặc định."""
+    ok = isinstance(saved, (list, tuple)) and len(saved) == 2 and all(type(x) is int and 100 <= x <= 4000 for x in saved)
+    return list(saved) if ok else list(default)
+
+
 def resize_to_screen(win: QWidget, w: int, h: int) -> None:
     """Cỡ cửa sổ mặc định, nhưng không lớn hơn màn hình (laptop nhỏ / phóng to 125–150%)."""
     screen = win.screen() or QGuiApplication.primaryScreen()

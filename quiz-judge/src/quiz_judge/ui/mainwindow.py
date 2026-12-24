@@ -19,7 +19,7 @@ from .history import HistoryPanel
 from .librarypanel import LibraryPanel
 from .notes import NoteDialog, NotesPanel
 from .quizview import QuizView
-from .responsive import SidePanels, ToolbarOverflow, resize_to_screen
+from .responsive import SidePanels, ToolbarOverflow, fit_side_widths, resize_to_screen, valid_widths
 from .theme import apply_theme, resolve_dark
 from .watcher import FileWatcher
 
@@ -50,7 +50,8 @@ class MainWindow(QMainWindow):
         self.view.setMinimumWidth(200)
         self.split.setCollapsible(1, False)                 # khung làm bài không bao giờ bị ép về 0
         self.split.setSizes([300, 760, 400])
-        self._side_w: dict[int, int] = {}                   # độ rộng cột trước khi gập (Ctrl+B / Ctrl+D)
+        self._side_w = dict(zip((0, 2), valid_widths(settings.side_widths)))     # độ rộng người dùng muốn
+        self.split.splitterMoved.connect(self._side_dragged)
         self.panels = SidePanels(self, lambda i: self.split.sizes()[i] > 0, self._set_side, [0, 2],
                                  wide=1000, mid=700)
         self.setCentralWidget(self.split)
@@ -475,25 +476,33 @@ class MainWindow(QMainWindow):
 
     def _set_side(self, idx: int, on: bool) -> None:
         """Gập / mở một cột của splitter, nhớ độ rộng cũ."""
+        opened = {i for i in (0, 2) if self.split.sizes()[i] > 0}
+        if on != (idx in opened):
+            self._fit_sides(opened ^ {idx})
+
+    def _side_dragged(self, *_):
+        """Người dùng kéo vạch chia → nhớ độ rộng mới."""
+        for i in (0, 2):
+            if self.split.sizes()[i] > 100:
+                self._side_w[i] = self.split.sizes()[i]
+
+    def _fit_sides(self, opened: set[int] | None = None) -> None:
         sizes = self.split.sizes()
-        if on == (sizes[idx] > 0):
-            return
-        if not on:
-            if self.isVisible() and sizes[idx] > 100:
-                self._side_w[idx] = sizes[idx]
-            sizes[1] += sizes[idx]
-            sizes[idx] = 0
-        else:
-            w = self._side_w.get(idx) or (300 if idx == 0 else 400)
-            total = sum(sizes) or self.width()
-            w = max(200, min(w, int(total * (0.25 if idx == 0 else 0.4)), sizes[1] - 320))
-            sizes[idx] = w
-            sizes[1] = max(0, sizes[1] - w)
-        self.split.setSizes(sizes)
+        if opened is None:
+            opened = {i for i in (0, 2) if sizes[i] > 0}
+        total = sum(sizes) or self.width()
+        w = fit_side_widths(total, {i: self._side_w[i] for i in opened})
+        left, right = w.get(0, 0), w.get(2, 0)
+        self.split.setSizes([left, max(0, total - left - right), right])
+
+    def showEvent(self, ev):  # noqa: N802
+        super().showEvent(ev)
+        QTimer.singleShot(0, self, self._fit_sides)       # lần bố trí đầu của Qt chưa theo độ rộng đã lưu
 
     def resizeEvent(self, ev):  # noqa: N802
         super().resizeEvent(ev)
         self.panels.resized(ev.size().width())
+        self._fit_sides()
 
     def _restore(self) -> None:
         s = self.settings
@@ -513,6 +522,7 @@ class MainWindow(QMainWindow):
             self.chat.proc.kill()
         self.settings.window_geometry = bytes(self.saveGeometry().toBase64()).decode()
         self.panels.restore_for_save()
+        self.settings.side_widths = [self._side_w[0], self._side_w[2]]
         self.settings.window_state = bytes(self.split.saveState().toBase64()).decode()
         self.settings.save()
         super().closeEvent(ev)

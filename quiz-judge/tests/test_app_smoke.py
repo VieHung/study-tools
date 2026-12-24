@@ -250,9 +250,8 @@ def test_toggle_side_panels(qapp, tmp_lib):
     w = MainWindow(Settings())
     w.resize(1500, 920)
     w.show()
-    pump(qapp, lambda: w.split.sizes()[0] > 0, 5)
+    assert pump(qapp, lambda: w.split.sizes()[0] == 300 and w.split.sizes()[2] == 400, 5)    # độ rộng mặc định
     left, _, right = w.split.sizes()
-    assert left > 0 and right > 0
 
     w.activateWindow()
     QTest.keyClick(w, Qt.Key_B, Qt.ControlModifier)
@@ -272,7 +271,6 @@ def test_toggle_side_panels(qapp, tmp_lib):
     # cột bị gập sẵn (kéo tay / trạng thái lưu từ lần trước) → mở lại với độ rộng mặc định
     s = w.split.sizes()
     w.split.setSizes([0, s[0] + s[1], s[2]])
-    w._side_w.clear()
     w.toggle_side(0)
     assert w.split.sizes()[0] >= 160
     w.close()

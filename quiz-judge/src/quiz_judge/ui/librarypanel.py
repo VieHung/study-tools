@@ -43,6 +43,7 @@ class LibraryPanel(QWidget):
         lay.addWidget(self.tree, 1)
         self.count = QLabel("")
         self.count.setProperty("muted", True)
+        self.count.setMinimumWidth(1)           # đường dẫn thư viện dài không được ép cột phình ra
         lay.addWidget(self.count)
         row = FlowLayout()
         b1 = QPushButton("Soạn đề từ file…")
@@ -124,6 +125,7 @@ class LibraryPanel(QWidget):
         if total_due:
             text += f" · ⏰ {total_due} câu đến hạn ôn hôm nay"
         self.count.setText(text)
+        self.count.setToolTip(text)
         if target is not None:  # chỉ khôi phục vùng chọn, không phát quiz_selected (đề vẫn đang mở)
             self.tree.setCurrentItem(target)
         self._silent = False

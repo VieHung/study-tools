@@ -24,6 +24,11 @@ def pump(app, seconds):
 def atomic_write(path, text):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
+    for _ in range(50):          # Windows: phần mềm diệt virus có thể đang giữ file trong chốc lát, editor cũng thử lại
+        try:
+            return os.replace(tmp, path)
+        except PermissionError:
+            time.sleep(0.02)
     os.replace(tmp, path)
 
 
