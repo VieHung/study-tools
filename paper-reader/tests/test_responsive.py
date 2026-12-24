@@ -87,6 +87,7 @@ def test_toolbar_overflow_keeps_every_action_reachable(win):
     assert win.overflow.more.isVisible()
     win.overflow._fill_menu()
     assert everything - now - {""} <= {a.text() for a in win.overflow.menu.actions()}
+    assert ("+" in now) == ("−" in now)                     # hai nút phóng/thu luôn đi cùng nhau
     assert win.a_export in win.actions()                    # phím tắt vẫn thuộc cửa sổ
     win.resize(wide, 900); spin(80)
     assert shown(win) == everything

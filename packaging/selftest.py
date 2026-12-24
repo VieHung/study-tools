@@ -86,6 +86,19 @@ class Runner:
         self.wait("vẽ xong", lambda: time.monotonic() - t > 0.6)
         self.w.grab().save(str(self.out / f"{name}.png"))
 
+    def narrow(self, center) -> None:
+        """Co cửa sổ thật: cửa sổ co được, khung chính luôn đủ rộng để đọc."""
+        seen = {}
+        for width in (900, 720, 520):
+            self.w.resize(width, 640)
+            t = time.monotonic()
+            self.wait("co cửa sổ", lambda: time.monotonic() - t > 0.4)
+            seen[width] = [self.w.width(), center().width()]
+        self.shot("5-cua-so-hep")
+        self.log["cửa sổ → khung chính"] = seen
+        assert all(w == real and c >= 380 for w, (real, c) in seen.items()), seen
+        self.w.resize(1280, 800)
+
     # ---- từng app
     def paper_reader(self) -> None:
         import pymupdf
@@ -104,6 +117,7 @@ class Runner:
         self.w._show_side(ask)
         self.wait("khung Claude Code", lambda: ask.web is not None and self.js(ask.web, "typeof katex") == "object")
         self.chat = ask
+        self.narrow(self.w.current_view)
 
     def quiz_judge(self) -> None:
         w = self.w
@@ -117,6 +131,7 @@ class Runner:
         self.wait("chấm câu", lambda: "tcp" in v.attempt["checked"])
         assert v.attempt["checked"]["tcp"]["grade"]["status"] == "correct"
         self.shot("2-lam-bai")
+        self.narrow(lambda: v)
         v.attempt = None
         self.chat = w.chat
 

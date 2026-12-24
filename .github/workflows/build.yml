@@ -49,6 +49,7 @@ jobs:
         run: uv run --no-sync pytest -q --durations=5
         env:
           QT_QPA_PLATFORM: offscreen
+          QT_QPA_FONTDIR: ${{ runner.os == 'Windows' && 'C:\Windows\Fonts' || '' }}     # offscreen không tự tìm font hệ thống
 
   package:
     strategy:
@@ -104,17 +105,21 @@ jobs:
         with:
           name: ${{ matrix.app }}-${{ runner.os }}
           path: out
-      - name: AppImage
+      - name: Máy desktop tối thiểu
         if: runner.os == 'Linux'
         run: |
+          printf 'Acquire::Retries "4";\nAcquire::http::Timeout "20";\n' | sudo tee /etc/apt/apt.conf.d/99retry
           sudo apt-get update -q
           # chỉ màn hình ảo + thứ mà một máy desktop luôn có (đồ hoạ, âm thanh, font, GLib); còn lại phải nằm trong AppImage
           snd=libasound2t64; [ "$ImageOS" = ubuntu22 ] && snd=libasound2
           sudo apt-get install -yq --no-install-recommends xvfb libegl1 libgl1 libgbm1 libfontconfig1 libharfbuzz0b \
             libx11-xcb1 libsm6 libglib2.0-0 $snd fonts-noto-core
+      - name: AppImage
+        if: runner.os == 'Linux'
+        run: |
           chmod +x out/*.AppImage
           command -v fusermount3 fusermount || export APPIMAGE_EXTRACT_AND_RUN=1
-          QT_OPENGL=software xvfb-run -a -s "-screen 0 1400x900x24" out/*.AppImage --self-test smoke > smoke.log 2>&1 || code=$?
+          QT_OPENGL=software timeout 240 xvfb-run -a -s "-screen 0 1400x900x24" out/*.AppImage --self-test smoke > smoke.log 2>&1 || code=$?
           cat smoke/result.json || true
           [ -z "${code:-}" ] || { tail -50 smoke.log; exit $code; }
       - name: Bộ cài Windows

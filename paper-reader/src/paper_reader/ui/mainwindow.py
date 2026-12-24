@@ -486,7 +486,7 @@ class MainWindow(QMainWindow):
         self.overflow = ToolbarOverflow(tb, [
             (self.a_export, 1, None), (self.a_info, 2, None), (w_page, 3, False), (a_settings, 4, None),
             (self.a_theme, 5, None), (w_zoom, 6, False), (self.a_star, 7, None), (self.a_fit, 8, None),
-            (a_open, 9, None), (self.a_search, 10, None), (self.a_zoom_out, 11, None), (self.a_zoom_in, 12, None),
+            (a_open, 9, None), (self.a_search, 10, None), (self.a_zoom_out, 11, None), (self.a_zoom_in, 11, None),
             (a_fetch, 13, None)], before=w_spacer)
         self._act("", lambda: self.tabs.currentIndex() >= 0 and self.close_tab(self.tabs.currentIndex()),
                   "Ctrl+W")

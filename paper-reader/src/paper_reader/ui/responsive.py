@@ -90,7 +90,7 @@ class FlowLayout(QLayout):
 class ToolbarOverflow(QObject):
     """Cửa sổ hẹp: chuyển các mục ưu tiên thấp của toolbar vào nút “⋯” (rộng ra thì trả lại đúng chỗ).
 
-    `items`: (action, ưu tiên, menu). Ưu tiên nhỏ bị dồn trước; action không có trong `items` luôn hiện.
+    `items`: (action, ưu tiên, menu). Ưu tiên nhỏ bị dồn trước, cùng ưu tiên thì dồn cả nhóm; action không có trong `items` luôn hiện.
     `menu`: QMenu nếu nút là menu xổ; False nếu mục chỉ để xem (nhãn) — ẩn hẳn, không đưa vào “⋯”.
     Action bị dồn vẫn nằm trong cửa sổ nên phím tắt vẫn chạy.
     """
@@ -148,9 +148,11 @@ class ToolbarOverflow(QObject):
             hide: list[QAction] = []
             if need > avail:
                 need += self.button.sizeHint().width() + max(0, self.bar.layout().spacing())
-                for a, _p, _m in sorted(self.items, key=lambda t: t[1]):
-                    if need <= avail:
+                last = None
+                for a, p, _m in sorted(self.items, key=lambda t: t[1]):
+                    if need <= avail and p != last:
                         break
+                    last = p
                     hide.append(a)
                     need -= self._width.get(a, 0)
             if set(hide) != set(self.hidden):
