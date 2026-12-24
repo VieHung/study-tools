@@ -180,6 +180,15 @@ class ChatPanel(WebChatMixin, QWidget):
         ctx = build_web_context(self.get_entry(), self.ctx_last.isChecked(), self._extra)
         return self.input.toPlainText().strip(), ctx
 
+    def web_default_question(self) -> str:
+        if self._extra:
+            return "Giải thích câu này: vì sao đáp án đúng, các lựa chọn khác sai ở đâu."
+        e = self.get_entry()
+        done = [a for a in e.attempts() if a.get("result")] if e is not None and e.quiz else []
+        if self.ctx_last.isChecked() and done and done[-1]["result"]["score"] < done[-1]["result"]["max"]:
+            return "Giải thích vì sao tôi sai các câu này và cách nhớ để lần sau làm đúng."
+        return ""
+
     def web_sent(self) -> None:
         self.input.clear()
         self._extra = ""

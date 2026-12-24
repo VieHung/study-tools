@@ -18,3 +18,17 @@ def test_web_context(tmp_path):
     assert "01: AC" not in ctx and str(tmp_path) not in ctx
     assert "WA" not in build_web_context(p, rep, False)
     assert build_web_context(None, None, True) == ""
+
+
+def test_empty_box_asks_about_last_verdict():
+    from cp_judge.ui.chat import ChatPanel
+    rep, prob, checked = NS(verdict="WA"), object(), [True]
+    me = NS(get_problem=lambda: prob, get_report=lambda: rep, ctx_report=NS(isChecked=lambda: checked[0]))
+    ask = lambda: ChatPanel.web_default_question(me)            # noqa: E731
+    assert "bị WA" in ask()
+    rep.verdict = "AC"
+    assert "độ phức tạp" in ask()
+    checked[0] = False
+    assert "Gợi ý hướng" in ask()
+    prob = None
+    assert ask() == ""

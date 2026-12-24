@@ -1,6 +1,6 @@
 [project]
 name = "quiz-judge"
-version = "0.2.0"
+version = "0.2.1"
 description = "Local quiz practice + auto-grading (single/multiple choice, numeric, short answer, matching) with Claude Code skills (Vietnamese UI)"
 readme = "README.md"
 authors = [

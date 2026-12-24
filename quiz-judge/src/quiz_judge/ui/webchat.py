@@ -31,12 +31,13 @@ class Provider:
     key: str
     name: str
     home: str
-    ask: str = ""      # tiền tố URL nhận sẵn câu hỏi; "" nếu trang không hỗ trợ
+    ask: str = ""      # tiền tố URL *điền sẵn* câu hỏi (không được tự gửi); "" nếu trang không hỗ trợ
 
 
 PROVIDERS = {p.key: p for p in (
     Provider("claude", "Claude", "https://claude.ai/new", "https://claude.ai/new?q="),
-    Provider("chatgpt", "ChatGPT", "https://chatgpt.com/", "https://chatgpt.com/?q="),
+    # ChatGPT: ?q= gửi luôn câu hỏi, ?prompt= chỉ điền sẵn để người dùng xem lại
+    Provider("chatgpt", "ChatGPT", "https://chatgpt.com/", "https://chatgpt.com/?prompt="),
     Provider("gemini", "Gemini", "https://gemini.google.com/app"),
 )}
 
@@ -44,6 +45,9 @@ PROVIDERS = {p.key: p for p in (
 INTERNAL_HOSTS = ("claude.ai", "anthropic.com", "chatgpt.com", "openai.com", "gemini.google.com",
                   "accounts.google.com", "accounts.youtube.com", "consent.google.com", "appleid.apple.com",
                   "login.microsoftonline.com", "login.live.com")
+LOGIN_HOSTS = ("auth.openai.com", "accounts.google.com", "appleid.apple.com", "login.microsoftonline.com", "login.live.com")
+LOGIN_HINT = ("Đăng nhập một lần, lần sau app tự nhớ. Passkey lưu trong trình duyệt hoặc điện thoại không dùng được ở "
+              "khung này: chọn cách khác (“Try another method”), như mật khẩu hoặc mã xác minh.")
 
 # Ô nhập: contenteditable (Claude, Gemini, ChatGPT bản rộng) hoặc textarea (ChatGPT bản hẹp).
 _FIND_JS = """const ok = e => e.getClientRects().length && !e.disabled && !e.readOnly;
@@ -84,6 +88,11 @@ def is_internal(host: str) -> bool:
     return any(host == h or host.endswith("." + h) for h in INTERNAL_HOSTS)
 
 
+def is_login(url: QUrl) -> bool:
+    return url.host().lower() in LOGIN_HOSTS or (url.host() in ("claude.ai", "chatgpt.com")
+                                                 and url.path().startswith(("/login", "/auth")))
+
+
 def ask_url(p: Provider, prompt: str) -> str | None:
     """URL mở sẵn câu hỏi, hoặc None nếu trang không hỗ trợ / câu quá dài."""
     if not p.ask:
@@ -111,13 +120,14 @@ def open_in_browser(p: Provider, prompt: str) -> str:
     """Mở trang chat bằng trình duyệt của máy. Trả về lời nhắn cho người dùng."""
     if not prompt:
         QDesktopServices.openUrl(QUrl(p.home))
-        return f"Đã mở {p.name} trong trình duyệt."
+        return (f"Đã mở {p.name} trong trình duyệt, không kèm câu hỏi vì ô bên dưới đang trống. "
+                "Đăng nhập và câu trả lời bên đó không chuyển về app.")
     QGuiApplication.clipboard().setText(prompt)
     url = ask_url(p, prompt)
     QDesktopServices.openUrl(QUrl.fromEncoded(url.encode()) if url else QUrl(p.home))
     if url:
-        return f"Đã mở {p.name} trong trình duyệt kèm câu hỏi."
-    return f"Đã mở {p.name} trong trình duyệt — câu hỏi đã được chép, nhấn Ctrl+V để dán."
+        return f"Đã mở {p.name} trong trình duyệt kèm câu hỏi — xem lại, gửi và đọc câu trả lời ở đó."
+    return f"Đã mở {p.name} trong trình duyệt — câu hỏi đã được chép: nhấn Ctrl+V, gửi và đọc câu trả lời ở đó."
 
 
 class ProviderBox(QComboBox):
@@ -132,8 +142,7 @@ class ProviderBox(QComboBox):
             self.addItem(f"{p.name} — chat web", p.key)
         self.setToolTip("Claude Code: trả lời ngay trong app, sửa được file, cần cài Claude Code CLI.\n"
                         "Chat web: dùng trang Claude / ChatGPT / Gemini bằng tài khoản của bạn, không cần cài gì.")
-        self.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.setMinimumContentsLength(12)
+        self.setSizeAdjustPolicy(QComboBox.AdjustToContents)      # luôn đủ chỗ cho tên dài nhất, kể cả khi phóng chữ
         self.select(default_provider(settings))
         self.currentIndexChanged.connect(self._changed)
 
@@ -205,6 +214,7 @@ def _page_classes():
             lay.addWidget(view)
             self.dialog.finished.connect(lambda _r: self._close())
             self.dialog.show()
+            self.host.status.emit(LOGIN_HINT)
 
         def _close(self):
             d, self.dialog = self.dialog, None
@@ -229,6 +239,7 @@ class WebChat(QWidget):
         self._last_url: dict[str, QUrl] = {}      # quay lại đúng hội thoại khi đổi qua lại / sau khi giải phóng RAM
         self._prompt = ""                         # câu hỏi đang chờ dán
         self._tries = self._pastes = 0
+        self._hinting = False                     # đang hiện lời nhắc ở trang đăng nhập
         self._lay = QVBoxLayout(self)
         self._lay.setContentsMargins(0, 0, 0, 0)
         self._insert_timer = QTimer(self)
@@ -277,8 +288,11 @@ class WebChat(QWidget):
 
     def _url_changed(self, url: QUrl) -> None:
         home = QUrl(self.provider.home).host() if self.provider else ""
-        if home and url.host() == home:           # bỏ qua trang đăng nhập, about:blank…
+        if home and url.host() == home and not is_login(url):           # bỏ qua trang đăng nhập, about:blank…
             self._last_url[self.provider.key] = url
+        if is_login(url) != self._hinting:
+            self._hinting = not self._hinting
+            self.status.emit(LOGIN_HINT if self._hinting else "")
 
     def _load_finished(self, ok: bool) -> None:
         if not ok and self.web is not None and self.web.url().host() == "":
@@ -421,6 +435,10 @@ class WebChatMixin:
         """(câu hỏi, ngữ cảnh) — ngữ cảnh phải tự đủ vì trang web không đọc được file trên máy."""
         raise NotImplementedError
 
+    def web_default_question(self) -> str:
+        """Câu hỏi dùng khi ô nhập trống mà đã có sẵn thứ để hỏi (đoạn đang chọn, bài vừa chấm…); "" nếu không có."""
+        return ""
+
     def web_sent(self) -> None:
         self.input.clear()
 
@@ -433,7 +451,8 @@ class WebChatMixin:
         self.webchat.status.connect(self.status.setText)
         area.addWidget(self.webchat, 1)
         self.browser_btn = QPushButton("Trình duyệt ↗")
-        self.browser_btn.setToolTip("Mở trang chat bằng trình duyệt của máy (đã đăng nhập sẵn), kèm câu hỏi đang gõ")
+        self.browser_btn.setToolTip("Mang câu hỏi đang gõ (kèm ngữ cảnh) sang trình duyệt của máy, nơi bạn đã đăng nhập sẵn.\n"
+                                    "Chỉ một chiều: đăng nhập và câu trả lời bên đó không chuyển về app.")
         self.browser_btn.clicked.connect(self._open_browser)
         self.provider_box.provider_changed.connect(lambda _k: self._apply_provider())
         self._apply_provider()
@@ -467,6 +486,7 @@ class WebChatMixin:
 
     def _web_prompt(self) -> str:
         q, ctx = self.web_question()
+        q = q or self.web_default_question()
         return web_prompt(q, ctx) if q else ""
 
     def send_web(self) -> None:

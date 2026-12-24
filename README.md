@@ -38,8 +38,15 @@ Tab **Hỏi AI** ở cả ba app có hai kiểu, chọn ở ô dưới khung cha
 - **Claude Code (CLI)**: nếu máy đã cài [Claude Code](https://claude.com/claude-code). Trả lời ngay trong app và làm được
   việc cần đọc/ghi file: soạn đề từ PDF, sinh test, viết lý thuyết… (chat web không làm được các việc này).
 
-Đăng nhập nằm trong profile riêng của app trên máy bạn. Google có thể từ chối đăng nhập trong khung nhúng — khi đó hãy đăng
-nhập bằng email, hoặc bấm **Trình duyệt ↗** để mở câu hỏi bằng trình duyệt thường.
+App dùng trình duyệt nhúng riêng, không lấy được tài khoản đã đăng nhập trong Chrome / Firefox / Brave. Đăng nhập một lần trong
+mỗi app, lần sau app tự nhớ (ChatGPT và Gemini dùng được cả khi không đăng nhập). Nếu không đăng nhập được trong app:
+
+- Passkey lưu trong trình duyệt hoặc điện thoại không dùng được ở khung nhúng: chọn mật khẩu hoặc mã xác minh (*Try another method*).
+- Google có thể từ chối đăng nhập trong khung nhúng: đăng nhập bằng email.
+- **Trình duyệt ↗** mang câu hỏi kèm ngữ cảnh sang trình duyệt của máy để bạn xem lại rồi gửi. Chỉ một chiều: câu trả lời đọc ở đó.
+- Có Claude Code thì chọn **Claude Code (CLI)**: không cần đăng nhập web, trả lời ngay trong app.
+
+Ô câu hỏi để trống vẫn hỏi được khi đã có sẵn thứ để hỏi: đoạn PDF đang chọn, lượt làm bài có câu sai, bài vừa chấm.
 
 Mọi tính năng khác chạy không cần AI.
 

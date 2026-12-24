@@ -36,6 +36,14 @@ def test_ask_question_on_web(tmp_lib, monkeypatch):
     assert str(tmp_lib) not in got[0]
     assert w.right.currentWidget() is w.chat
 
+    assert w.chat.web_default_question() == ""                  # chưa làm lượt nào → không tự bịa câu hỏi
+    items = {x.id: {"status": "wrong"} for x in w.entry.quiz.questions}
+    last = {"result": {"score": 0, "max": 10, "items": items}, "responses": {}}
+    monkeypatch.setattr(type(w.entry), "attempts", lambda self: [last])
+    w.chat.send()                                               # ô trống + có lượt làm sai → hỏi về các câu sai
+    assert len(got) == 2 and "vì sao tôi sai" in got[1] and "chưa đúng" in got[1]
+    got.pop()
+
     w.ask_claude("Dùng skill qj-kiem-tra cho đề {slug}.")       # sửa file: web không làm được, máy không có CLI
     assert len(got) == 1 and "Claude Code CLI" in w.chat.status.text()
     w.close()

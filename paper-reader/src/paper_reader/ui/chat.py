@@ -267,6 +267,14 @@ class AskPanel(WebChatMixin, QWidget):
     def web_question(self) -> tuple[str, str]:
         return self.input.toPlainText().strip(), "\n\n".join(self._context()[0])
 
+    def web_default_question(self) -> str:
+        v = self.view_ref
+        if v and self.ctx_sel.isChecked() and (self.pending_selection or v.sel_text):
+            return "Giải thích đoạn đang chọn cho dễ hiểu, nói rõ các ký hiệu và thuật ngữ."
+        if v and self.ctx_page.isChecked():
+            return "Tóm tắt và giải thích nội dung trang này."
+        return ""
+
     def web_sent(self):
         self.input.clear()
         self.pending_selection = ""

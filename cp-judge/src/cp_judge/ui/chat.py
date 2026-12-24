@@ -156,6 +156,16 @@ class ChatPanel(WebChatMixin, QWidget):
         return (self.input.toPlainText().strip(),
                 build_web_context(self.get_problem(), self.get_report(), self.ctx_report.isChecked()))
 
+    def web_default_question(self) -> str:
+        if self.get_problem() is None:
+            return ""
+        r = self.get_report()
+        if r is None or not self.ctx_report.isChecked() or r.verdict in ("NOTESTS", "CANCELLED"):
+            return "Gợi ý hướng làm bài này, chưa đưa lời giải đầy đủ."
+        if r.verdict == "AC":
+            return "Nhận xét code của tôi: độ phức tạp, chỗ nào viết gọn hoặc nhanh hơn được."
+        return f"Vì sao code của tôi bị {r.verdict}? Chỉ ra chỗ sai và gợi ý cách sửa."
+
     def prefill_and_send(self, text: str) -> None:
         """Các nút trên toolbar đều sửa file trong thư viện → luôn cần Claude Code."""
         if self.busy:

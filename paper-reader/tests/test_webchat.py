@@ -149,9 +149,46 @@ def test_ask_url_and_hosts():
     assert wc.ask_url(claude, "a b&c=ế?") == "https://claude.ai/new?q=a%20b%26c%3D%E1%BA%BF%3F"
     assert wc.ask_url(claude, "ế" * 400) is None          # quá dài cho URL → dán bằng clipboard
     assert wc.ask_url(gemini, "xin chào") is None
+    assert wc.ask_url(wc.PROVIDERS["chatgpt"], "a") == "https://chatgpt.com/?prompt=a"      # ?q= sẽ tự gửi
     assert wc.is_internal("claude.ai") and wc.is_internal("auth.openai.com") and wc.is_internal("accounts.google.com")
     assert not wc.is_internal("notclaude.ai") and not wc.is_internal("claude.ai.evil.com")
     assert not wc.is_internal("arxiv.org") and not wc.is_internal("www.google.com")
+
+
+def test_open_in_browser_is_one_way_and_says_so(app, monkeypatch):
+    opened = []
+    monkeypatch.setattr(wc.QDesktopServices, "openUrl", lambda u: opened.append(u.toString()))
+    gpt, gemini = wc.PROVIDERS["chatgpt"], wc.PROVIDERS["gemini"]
+    assert "không chuyển về app" in wc.open_in_browser(gpt, "") and opened[-1] == "https://chatgpt.com/"
+    assert "kèm câu hỏi" in wc.open_in_browser(gpt, "vì sao?") and "prompt=" in opened[-1]
+    assert "Ctrl+V" in wc.open_in_browser(gemini, "vì sao?")
+    assert QGuiApplication.clipboard().text() == "vì sao?"
+
+
+def test_login_page_shows_passkey_hint_then_clears(chat):
+    seen = []
+    chat.status.connect(seen.append)
+    chat.provider = wc.PROVIDERS["claude"]
+    for u in ("https://claude.ai/new", "https://claude.ai/login?returnTo=/new", "https://accounts.google.com/signin",
+              "https://claude.ai/new"):
+        chat._url_changed(QUrl(u))
+    assert len(seen) == 2 and "Passkey" in seen[0] and seen[1] == ""
+    assert chat._last_url["claude"].path() == "/new"        # không bao giờ quay lại trang đăng nhập
+    assert not wc.is_login(QUrl("https://gemini.google.com/app"))
+
+
+@pytest.mark.parametrize("size", [9, 14, 20])
+def test_provider_names_are_never_cut(app, size):
+    from PySide6.QtWidgets import QStyle, QStyleOptionComboBox
+    box = wc.ProviderBox(Settings())
+    f = box.font()
+    f.setPointSize(size)
+    box.setFont(f)
+    box.resize(box.sizeHint())
+    opt = QStyleOptionComboBox()
+    box.initStyleOption(opt)
+    room = box.style().subControlRect(QStyle.ComplexControl.CC_ComboBox, opt, QStyle.SubControl.SC_ComboBoxEditField, box)
+    assert room.width() >= max(box.fontMetrics().horizontalAdvance(box.itemText(i)) for i in range(box.count()))
 
 
 def test_default_provider(monkeypatch):
@@ -189,6 +226,15 @@ def test_panel_switches_and_builds_context(app, monkeypatch):
     assert got[0] == "chatgpt"
     assert all(x in got[1] for x in ("Nghĩa là gì?", "1706.03762", "scaled dot-product", "Nội dung trang 3", "nội dung trang"))
     assert panel.input.toPlainText() == "" and panel.proc is None
+    panel._send_or_stop()                                   # ô trống nhưng đang chọn đoạn → vẫn hỏi được
+    assert "Giải thích đoạn đang chọn" in got[-1] and "scaled dot-product" in got[-1]
+    View.sel_text = ""
+    panel._send_or_stop()
+    assert "Tóm tắt" in got[-1]
+    panel.ctx_page.setChecked(False)
+    n = len(got)
+    panel._send_or_stop()
+    assert len(got) == n and "Gõ câu hỏi" in panel.status.text()
     monkeypatch.setattr(wc.shutil, "which", lambda c: "/x/claude")
     assert panel.ensure_cli() and not panel.web_mode and panel.send_btn.text() == "Gửi"
     assert json.loads((db_path().parent / "settings.json").read_text(encoding="utf-8"))["ai_provider"] == wc.CLI
