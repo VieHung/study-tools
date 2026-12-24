@@ -13,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .config import Settings, data_dir
-from .proc import NO_WINDOW, WIN, python_argv, python_env
+from .proc import NO_WINDOW, WIN, python_argv, python_env, replace_file
 
 CHUNK = 1 << 16
 NO_GXX = ("Không thấy trình biên dịch g++ trong PATH.\n"
@@ -73,7 +73,7 @@ def compile_source(src: Path, flags: str | None = None) -> Compiled:
     if p.returncode != 0:
         tmp.unlink(missing_ok=True)
         return Compiled(False, [], log or f"g++ thoát với mã {p.returncode}")
-    os.replace(tmp, exe)
+    replace_file(tmp, exe)
     return Compiled(True, [str(exe)], log)
 
 

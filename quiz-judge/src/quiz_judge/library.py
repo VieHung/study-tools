@@ -101,7 +101,7 @@ class Entry:
         self.state_file.parent.mkdir(parents=True, exist_ok=True)
         tmp = self.state_file.with_suffix(".tmp")
         tmp.write_text(json.dumps(d, ensure_ascii=False, indent=2), encoding="utf-8")
-        os.replace(tmp, self.state_file)
+        proc.replace_file(tmp, self.state_file)
 
     def key_source(self, q, state: dict | None = None) -> str:
         """user (đã xác nhận, đáp án chưa đổi) | doc | claude"""
@@ -166,7 +166,7 @@ class Entry:
         f = self.attempts_dir / f"{a['id']}.json"
         tmp = f.with_suffix(".tmp")
         tmp.write_text(json.dumps(a, ensure_ascii=False, indent=1), encoding="utf-8")
-        os.replace(tmp, f)
+        proc.replace_file(tmp, f)
 
     def delete_attempt(self, aid: str) -> None:
         (self.attempts_dir / f"{aid}.json").unlink(missing_ok=True)
@@ -282,7 +282,7 @@ def _atomic_write(f: Path, text: str) -> None:
     f.parent.mkdir(parents=True, exist_ok=True)
     tmp = f.with_name(f.name + ".tmp")
     tmp.write_text(text, encoding="utf-8")
-    os.replace(tmp, f)
+    proc.replace_file(tmp, f)
 
 
 def update_srs(e: Entry, a: dict, today: date | None = None) -> dict:
@@ -374,7 +374,7 @@ def write_quiz(d: Path, raw: dict) -> None:
     f = d / QUIZ_FILE
     tmp = f.with_suffix(".tmp")
     tmp.write_text(dumps_quiz(raw), encoding="utf-8")
-    os.replace(tmp, f)
+    proc.replace_file(tmp, f)
 
 
 def validate_raw(raw: dict) -> list[str]:

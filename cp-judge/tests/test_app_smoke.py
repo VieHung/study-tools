@@ -6,6 +6,8 @@ from pathlib import Path
 
 import pytest
 
+from cp_judge.proc import replace_file
+
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS", "--disable-gpu")
 
@@ -43,7 +45,7 @@ def test_open_and_autojudge_on_atomic_save(qapp, tmp_lib, tmp_path):
     sol = tmp_lib / "aplusb" / "main.cpp"
     tmp = sol.with_name("main.cpp.tmp")
     tmp.write_text(AC)
-    os.replace(tmp, sol)  # kiểu lưu của VS Code
+    replace_file(tmp, sol)  # kiểu lưu của VS Code
     assert pump(qapp, lambda: w.results.verdict.text().startswith("AC"))
     assert w.results.table.rowCount() == 3
     assert w.library.problems[0].status == "ac"

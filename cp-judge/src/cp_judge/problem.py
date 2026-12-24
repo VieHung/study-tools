@@ -12,6 +12,7 @@ from pathlib import Path
 import tomli_w
 
 from .config import DEFAULT_LIBRARY, Settings
+from .proc import replace_file
 
 _lock = threading.Lock()
 last_errors: list[str] = []  # bài bị bỏ qua ở lần list_problems() gần nhất
@@ -93,7 +94,7 @@ def _write_toml(dir: Path, data: dict) -> None:
     dir.mkdir(parents=True, exist_ok=True)
     tmp = dir / f".problem.toml.{os.getpid()}.{threading.get_ident()}.tmp"
     tmp.write_text(tomli_w.dumps(data), encoding="utf-8")
-    os.replace(tmp, dir / "problem.toml")
+    replace_file(tmp, dir / "problem.toml")
 
 
 def update(dir: Path, **fields) -> Problem:

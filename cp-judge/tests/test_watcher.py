@@ -6,6 +6,7 @@ import pytest
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 from PySide6.QtCore import QCoreApplication  # noqa: E402
 
+from cp_judge.proc import replace_file  # noqa: E402
 from cp_judge.ui.watcher import SolutionWatcher  # noqa: E402
 
 
@@ -24,12 +25,7 @@ def pump(app, seconds):
 def atomic_write(path, text):
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(text)
-    for _ in range(50):          # Windows: phần mềm diệt virus có thể đang giữ file trong chốc lát, editor cũng thử lại
-        try:
-            return os.replace(tmp, path)
-        except PermissionError:
-            time.sleep(0.02)
-    os.replace(tmp, path)
+    replace_file(tmp, path)
 
 
 @pytest.fixture

@@ -40,3 +40,25 @@ def test_seed_first_run(tmp_path, monkeypatch):
     (root / "ttud-tsp" / "main.cpp").write_text("của tôi", encoding="utf-8")
     library.seed_first_run()                             # đã có thư viện → không đụng vào
     assert (root / "ttud-tsp" / "main.cpp").read_text(encoding="utf-8") == "của tôi"
+
+
+def test_replace_file_retries_when_windows_holds_the_file(tmp_path, monkeypatch):
+    import os
+    import pytest
+    from cp_judge import proc
+    real, calls = os.replace, []
+
+    def busy(a, b):
+        calls.append(1)
+        if len(calls) < 4:
+            raise PermissionError(5, "Access is denied")
+        real(a, b)
+    monkeypatch.setattr(proc, "WIN", True)
+    monkeypatch.setattr(proc.os, "replace", busy)
+    (tmp_path / "a").write_text("mới")
+    proc.replace_file(tmp_path / "a", tmp_path / "b")
+    assert (tmp_path / "b").read_text() == "mới" and len(calls) == 4
+    monkeypatch.setattr(proc, "WIN", False)
+    calls.clear()
+    with pytest.raises(PermissionError):                # Linux: lỗi quyền là lỗi thật → báo ngay
+        proc.replace_file(tmp_path / "b", tmp_path / "c")

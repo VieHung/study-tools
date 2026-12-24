@@ -9,12 +9,24 @@ import os
 import shutil
 import subprocess
 import sys
+import time
 from pathlib import Path
 
 WIN = sys.platform == "win32"
 FROZEN = bool(getattr(sys, "frozen", False))          # chạy từ bản AppImage / .exe (PyInstaller)
 # App GUI trên Windows: thiếu cờ này thì mỗi lần gọi g++/python lại nháy một cửa sổ console đen.
 NO_WINDOW = {"creationflags": subprocess.CREATE_NO_WINDOW} if WIN else {}
+
+
+def replace_file(tmp, dst) -> None:
+    """os.replace, nhưng trên Windows thì thử lại ~1 giây: phần mềm diệt virus / tiến trình khác hay giữ file chốc lát."""
+    for i in range(50 if WIN else 1):
+        try:
+            return os.replace(tmp, dst)
+        except PermissionError:
+            if not WIN or i == 49:
+                raise
+            time.sleep(0.02)
 
 
 def bundle_dir() -> Path | None:
