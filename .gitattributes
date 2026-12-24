@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.woff2 binary
+# Bản public được xuất bằng `git archive` (packaging/export_public.sh): bỏ tài liệu nội bộ và đề nhập từ tài liệu khác.
+cp-judge/docs export-ignore
+quiz-judge/docs export-ignore
+quiz-judge/seed/* export-ignore
+quiz-judge/seed/demo-5-dang -export-ignore

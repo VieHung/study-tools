@@ -1,0 +1,5 @@
+title = "TSP — Người du lịch"
+source = "ttud"
+tags = ["chap3-branch-and-bound", "chap4-dp", "backtracking"]
+time_limit_ms = 1000
+memory_mb = 256

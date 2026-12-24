@@ -1,0 +1,68 @@
+title = "Đề thi thử (fixture)"
+time_limit_min = 12
+
+[[questions]]
+id = "c1"
+type = "single"
+text = "Câu 1: $1 + 1$ bằng mấy?"
+options = [
+  { text = "2", correct = true },
+  { text = "3" },
+  { text = "4" },
+]
+
+[[questions]]
+id = "c2"
+type = "single"
+text = "Câu 2: $2 + 1$ bằng mấy?"
+options = [
+  { text = "3", correct = true },
+  { text = "4" },
+  { text = "5" },
+]
+
+[[questions]]
+id = "c3"
+type = "single"
+text = "Câu 3: $3 + 1$ bằng mấy?"
+options = [
+  { text = "4", correct = true },
+  { text = "5" },
+  { text = "6" },
+]
+
+[[questions]]
+id = "c4"
+type = "single"
+text = "Câu 4: $4 + 1$ bằng mấy?"
+options = [
+  { text = "5", correct = true },
+  { text = "6" },
+  { text = "7" },
+]
+
+[[questions]]
+id = "c5"
+type = "single"
+text = "Câu 5: $5 + 1$ bằng mấy?"
+options = [
+  { text = "6", correct = true },
+  { text = "7" },
+  { text = "8" },
+]
+
+[[questions]]
+id = "c6"
+type = "single"
+text = "Câu 6: $6 + 1$ bằng mấy?"
+options = [
+  { text = "7", correct = true },
+  { text = "8" },
+  { text = "9" },
+]
+
+[[questions]]
+id = "c7"
+type = "numeric"
+text = "Câu 7: $8 \\cdot 10$ bằng bao nhiêu?"
+answers = [{ value = 80 }]

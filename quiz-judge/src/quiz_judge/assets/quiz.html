@@ -1,0 +1,716 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+<style>
+  :root {
+    --bg: #f6f6f4; --card: #ffffff; --fg: #1f2328; --muted: #6b7078; --border: #dcdcd8; --soft: #f0f0ee;
+    --accent: #2f6feb; --accent-soft: #e8f0fe; --code: #f3f3f1;
+    --ok: #1a7f37; --ok-soft: #e6f4ea; --part: #9a6700; --part-soft: #fdf3d7; --bad: #cf222e; --bad-soft: #fde8e8;
+    --blank: #6b7078; --blank-soft: #eeeeec; --flag: #bc4c00;
+  }
+  body.dark {
+    --bg: #1e1f22; --card: #26272b; --fg: #e3e5e8; --muted: #9aa0a8; --border: #3a3c42; --soft: #2e3035;
+    --accent: #5b9dff; --accent-soft: #24324a; --code: #1f2023;
+    --ok: #3fb950; --ok-soft: #1d3324; --part: #d29922; --part-soft: #3a3020; --bad: #f85149; --bad-soft: #3d2023;
+    --blank: #9aa0a8; --blank-soft: #303236; --flag: #f0883e;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 "Noto Sans", "Inter", "Ubuntu", system-ui, sans-serif; }
+  #app { max-width: 900px; margin: 0 auto; padding: 18px 22px 80px; }
+  .empty { color: var(--muted); text-align: center; margin-top: 26vh; padding: 0 24px; }
+  .empty b { color: var(--fg); }
+  h1 { font-size: 24px; font-weight: 650; margin: 4px 0 8px; line-height: 1.3; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; }
+  .chip { background: var(--card); border: 1px solid var(--border); border-radius: 13px; overflow-wrap: anywhere; padding: 1px 10px;
+    font-size: 12.5px; color: var(--muted); }
+  .chip b { color: var(--fg); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px;
+    margin: 12px 0; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .grow { flex: 1; }
+  .bar .title.grow { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+  button { font: inherit; font-size: 14px; border: 1px solid var(--border); background: var(--card); color: var(--fg);
+    border-radius: 8px; padding: 6px 14px; cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--soft); }
+  button:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover:not(:disabled) { filter: brightness(1.08); background: var(--accent); }
+  button.small { font-size: 12.5px; padding: 2px 10px; border-radius: 6px; }
+  button.link { border: none; background: none; color: var(--accent); padding: 2px 4px; }
+  .muted { color: var(--muted); }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 12px 0; }
+  .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; }
+  .stat .v { font-size: 22px; font-weight: 650; }
+  .stat .l { font-size: 12.5px; color: var(--muted); }
+  .keys { display: flex; height: 8px; border-radius: 4px; overflow: hidden; background: var(--soft); margin: 8px 0 4px; }
+  .keys span { display: block; height: 100%; }
+  .legend { font-size: 12.5px; color: var(--muted); display: flex; gap: 14px; flex-wrap: wrap; }
+  .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+  .errors { border-color: var(--bad); }
+  .errors li { color: var(--bad); font-family: "JetBrains Mono", monospace; font-size: 13px; }
+
+  /* làm bài */
+  .bar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 0 8px;
+    border-bottom: 1px solid var(--border); margin-bottom: 6px; }
+  .bar .title { font-weight: 600; font-size: 15px; }
+  .badge { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--accent-soft); color: var(--accent);
+    font-weight: 600; }
+  .timer { font-variant-numeric: tabular-nums; font-weight: 600; font-size: 16px; }
+  .timer.low { color: var(--bad); }
+  .progress { height: 4px; background: var(--soft); border-radius: 2px; margin-top: 8px; overflow: hidden; }
+  .progress div { height: 100%; background: var(--accent); width: 0; transition: width .2s; }
+  .nav { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 92px; overflow-y: auto; }
+  .nav a { display: inline-flex; width: 28px; height: 26px; align-items: center; justify-content: center;
+    border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--muted); text-decoration: none;
+    background: var(--card); }
+  .nav a.done { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+  .nav a.correct { background: var(--ok-soft); color: var(--ok); border-color: var(--ok); }
+  .nav a.partial { background: var(--part-soft); color: var(--part); border-color: var(--part); }
+  .nav a.wrong, .nav a.invalid { background: var(--bad-soft); color: var(--bad); border-color: var(--bad); }
+  .nav a.blank { background: var(--blank-soft); }
+  .q { scroll-margin-top: calc(var(--bar-h, 120px) + 10px); overflow-wrap: break-word; border-left: 4px solid var(--border); }
+  .q.correct { border-left-color: var(--ok); } .q.partial { border-left-color: var(--part); }
+  .q.wrong, .q.invalid { border-left-color: var(--bad); } .q.blank { border-left-color: var(--blank); }
+  .qhead { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+  .qhead b { color: var(--fg); font-size: 14px; }
+  .qtext p { margin: 6px 0; }
+  .qtext img, .md img { max-width: 100%; border-radius: 6px; border: 1px solid var(--border); background: #fff; }
+  .md code, .qtext code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13.5px;
+    font-family: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace; }
+  .md pre, .qtext pre { background: var(--code); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;
+    overflow-x: auto; }
+  .md pre code, .qtext pre code { background: none; padding: 0; }
+  .md table, .qtext table { border-collapse: collapse; margin: 8px 0; display: block; max-width: 100%; overflow-x: auto; }
+  .md th, .md td, .qtext th, .qtext td { border: 1px solid var(--border); padding: 3px 9px; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 2px 0; }
+  .opts { margin-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+  .opt { display: flex; gap: 10px; align-items: flex-start; padding: 7px 10px; border: 1px solid var(--border);
+    border-radius: 8px; cursor: pointer; background: var(--card); }
+  .opt:hover { background: var(--soft); }
+  .opt input { margin-top: 5px; accent-color: var(--accent); }
+  .opt .letter { font-weight: 600; color: var(--muted); min-width: 16px; }
+  .opt .md p { margin: 0; }
+  .opt.sel { border-color: var(--accent); background: var(--accent-soft); }
+  .opt.is-right { border-color: var(--ok); background: var(--ok-soft); }
+  .opt.is-wrong { border-color: var(--bad); background: var(--bad-soft); }
+  .opt .mark { margin-left: auto; font-size: 12.5px; font-weight: 600; white-space: nowrap; }
+  .opt.is-right .mark { color: var(--ok); } .opt.is-wrong .mark { color: var(--bad); }
+  .opt .fb { font-size: 13px; color: var(--muted); margin-top: 2px; }
+  .locked .opt { cursor: default; }
+  .hint { font-size: 12.5px; color: var(--muted); margin-top: 4px; }
+  input.text { font: inherit; padding: 6px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card);
+    color: var(--fg); width: 320px; max-width: 100%; }
+  input.text:focus, select:focus { outline: none; border-color: var(--accent); }
+  .unit { margin-left: 6px; color: var(--muted); }
+  table.match { border-collapse: collapse; width: 100%; margin-top: 8px; }
+  table.match td { padding: 6px 6px; border-bottom: 1px solid var(--soft); vertical-align: middle; }
+  table.match td:first-child { width: 50%; }
+  table.match .md p { margin: 0; }
+  select { font: inherit; font-size: 14px; padding: 4px 8px; border: 1px solid var(--border); border-radius: 8px;
+    background: var(--card); color: var(--fg); max-width: 100%; }
+  .qfoot { display: flex; gap: 8px; align-items: center; margin-top: 10px; flex-wrap: wrap; }
+  .verdict { font-weight: 650; }
+  .verdict.correct { color: var(--ok); } .verdict.partial { color: var(--part); }
+  .verdict.wrong, .verdict.invalid { color: var(--bad); } .verdict.blank { color: var(--blank); }
+  .ans { margin-top: 10px; font-size: 14px; display: grid; grid-template-columns: max-content 1fr; gap: 2px 12px; }
+  .ans .k { color: var(--muted); }
+  .ans .md p { margin: 0; }
+  .expl { margin-top: 10px; padding: 8px 12px; background: var(--soft); border-radius: 8px; font-size: 14px; }
+  .expl .md p { margin: 4px 0; }
+  .src { font-size: 12px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+  .src.user { color: var(--ok); border-color: var(--ok); }
+  .src.claude { color: var(--part); border-color: var(--part); }
+  .flag { color: var(--flag); font-size: 13px; margin-top: 6px; }
+  .score { display: flex; align-items: center; gap: 18px; }
+  .ring { width: 96px; height: 96px; }
+  .score .big { font-size: 30px; font-weight: 700; }
+  .tabs { display: flex; gap: 4px; margin: 14px 0 0; }
+  .tabs button { border-radius: 999px; font-size: 13px; padding: 3px 12px; }
+  .tabs button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .feedback-msg { font-size: 13.5px; color: var(--muted); }
+  .note { margin-top: 10px; padding: 8px 12px; border-left: 3px solid var(--accent); background: var(--accent-soft);
+    border-radius: 6px; font-size: 14px; }
+  .note .md p { margin: 4px 0; }
+  .srs { font-size: 12px; padding: 1px 8px; border-radius: 999px; background: var(--soft); color: var(--muted); }
+  .boxes { display: flex; gap: 6px; align-items: flex-end; height: 70px; margin: 10px 0 4px; }
+  .boxes div { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; align-items: center;
+    font-size: 12px; color: var(--muted); height: 100%; }
+  .boxes span { display: block; width: 100%; background: var(--accent); border-radius: 4px 4px 0 0; min-height: 2px;
+    opacity: .85; }
+  .boxes .unseen span { background: var(--border); }
+  .q.pin { border-left-color: var(--accent); }
+  .pinmeta { font-size: 12.5px; color: var(--muted); }
+  .hint a { color: var(--accent); }
+  .opt > span:not(.letter):not(.mark), .ans > span { min-width: 0; overflow-wrap: anywhere; }
+  /* cột giữa hẹp (cửa sổ nhỏ, hoặc mở cả hai cột bên) */
+  @media (max-width: 560px) {
+    #app { padding: 10px 12px 60px; }
+    h1 { font-size: 20px; }
+    .card { padding: 11px 12px; }
+    .bar { padding: 8px 0 6px; }
+    .bar .title.grow { flex-basis: 100%; }
+    .bar button { padding: 4px 10px; font-size: 13px; }
+    .nav { max-height: 60px; }
+    .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .score { flex-wrap: wrap; gap: 10px 14px; }
+    .tabs { flex-wrap: wrap; }
+    .opt { flex-wrap: wrap; column-gap: 8px; }
+    .opt > span:not(.letter):not(.mark) { flex: 1 1 0; }
+    .opt .mark { flex-basis: 100%; margin-left: 24px; }
+    .opt .mark:empty { display: none; }
+    .ans { grid-template-columns: 1fr; }
+    table.match, table.match tbody, table.match tr { display: block; width: 100%; }
+    table.match td, table.match td:first-child { display: block; width: auto; padding: 4px 2px; }
+    table.match td:not(:last-child) { border-bottom: none; }
+    table.match select { width: 100%; }
+    .topics tr { display: flex !important; flex-wrap: wrap; align-items: center; gap: 0 10px;
+      border-bottom: 1px solid var(--soft); }
+    .topics td { border-bottom: none !important; }
+    .topics td:first-child { flex-basis: 100%; }
+  }
+  @media (max-height: 520px) { .nav { max-height: 30px; } }
+  .q.focus { box-shadow: 0 0 0 3px var(--accent); transition: box-shadow .3s; }
+</style>
+</head>
+<body>
+<div id="app"><div class="empty">Chọn một đề ở thư viện bên trái.</div></div>
+<script>
+const app = document.getElementById('app');
+let qj = null;            // bridge Python (QWebChannel)
+let RV = null, rvFilter = 'all';  // trang xem lại đang hiển thị
+let PV = null;            // trang con Câu đã ghim đang hiển thị
+let S = null;             // trạng thái lượt làm hiện tại
+let timerId = null;
+const TYPE = {single: 'Một đáp án', multiple: 'Nhiều đáp án', numeric: 'Điền số', short: 'Điền ngắn', matching: 'Ghép cặp'};
+const STATUS = {correct: 'Đúng', partial: 'Đúng một phần', wrong: 'Sai', blank: 'Bỏ trống', invalid: 'Không hợp lệ'};
+const KEYSRC = {user: '✓ Bạn đã xác nhận', doc: 'Đáp án từ tài liệu', claude: 'Claude giải — chưa xác nhận'};
+const MODE = {practice: 'Luyện tập', exam: 'Thi thử', retry: 'Làm lại câu sai', srs: 'Ôn tập', pinned: 'Câu đã ghim'};
+
+if (window.qt && window.QWebChannel) {
+  new QWebChannel(qt.webChannelTransport, ch => { qj = ch.objects.qj; qj.ready(); });
+}
+
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function setTheme(dark) { document.body.classList.toggle('dark', !!dark); }
+let BASE = '';
+
+// thanh trên cùng cao thấp tuỳ độ rộng → chừa đúng chỗ khi nhảy tới một câu
+const barWatch = new ResizeObserver(es => document.documentElement.style.setProperty('--bar-h', es[0].target.offsetHeight + 'px'));
+new MutationObserver(() => {
+  const b = document.querySelector('.bar');
+  if (b && b !== barWatch.el) { barWatch.disconnect(); barWatch.el = b; barWatch.observe(b); }
+}).observe(app, {childList: true});
+
+function render(md) {
+  const maths = [];
+  const re = /(```[\s\S]*?```|`[^`\n]*`)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<![\s\\])\$(?!\d)/g;
+  const src = String(md ?? '').replace(re, (m, code, d1, d2, i1, i2) => {
+    if (code) return code;
+    maths.push({tex: d1 ?? d2 ?? i1 ?? i2, display: d1 !== undefined || d2 !== undefined});
+    return `@@MATH${maths.length - 1}@@`;
+  });
+  let html = DOMPurify.sanitize(marked.parse(src, {gfm: true, breaks: true}));
+  html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
+    const m = maths[+i];
+    try { return katex.renderToString(m.tex, {displayMode: m.display, throwOnError: false}); }
+    catch (e) { return esc(m.tex); }
+  });
+  const box = document.createElement('div');
+  box.innerHTML = html;
+  box.querySelectorAll('img').forEach(img => {
+    const s = img.getAttribute('src') || '';
+    if (s && !/^[a-z]+:/i.test(s)) img.src = BASE + s;
+  });
+  box.querySelectorAll('a').forEach(a => a.target = '_blank');
+  return box.innerHTML;
+}
+function md(s, inline) {
+  const h = render(s);
+  return inline ? h.replace(/^<p>([\s\S]*)<\/p>\s*$/, '$1') : h;
+}
+function fmtTime(sec) {
+  sec = Math.max(0, Math.round(sec));
+  const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60), s = sec % 60;
+  return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(s).padStart(2, '0');
+}
+function stopTimer() { clearInterval(timerId); timerId = null; }
+
+function showEmpty(html) { stopTimer(); S = null; RV = null; app.innerHTML = `<div class="empty">${html}</div>`; }
+function showError(msg) {
+  document.getElementById('errbox')?.remove();   // bấm lại nhiều lần: thay hộp lỗi cũ, không chồng thêm
+  const host = document.querySelector('.bar') || app;
+  host.insertAdjacentHTML(host === app ? 'afterbegin' : 'beforeend',
+    `<div id="errbox" class="card errors" style="margin:8px 0 0"><b>Lỗi:</b> ${esc(msg)}</div>`);
+  window.scrollTo(0, 0);
+}
+
+// ---------------------------------------------------------------- tổng quan
+function keyBar(k) {
+  const tot = (k.user + k.doc + k.claude) || 1;
+  const seg = (n, c) => n ? `<span style="width:${100 * n / tot}%;background:${c}"></span>` : '';
+  return `<div class="keys">${seg(k.user, 'var(--ok)')}${seg(k.doc, 'var(--accent)')}${seg(k.claude, 'var(--part)')}</div>
+    <div class="legend"><span><i class="dot" style="background:var(--ok)"></i>${k.user} bạn đã xác nhận</span>
+    <span><i class="dot" style="background:var(--accent)"></i>${k.doc} từ tài liệu</span>
+    <span><i class="dot" style="background:var(--part)"></i>${k.claude} Claude giải, chưa xác nhận</span></div>`;
+}
+
+function showOverview(d) {
+  stopTimer(); S = null; RV = null; PV = null; BASE = d.base || '';
+  const chips = [];
+  if (d.subject) chips.push(`<span class="chip">Môn: <b>${esc(d.subject)}</b></span>`);
+  if (d.valid) {
+    chips.push(`<span class="chip"><b>${d.n}</b> câu · <b>${d.points}</b> điểm</span>`);
+    chips.push(`<span class="chip">Thi thử: <b>${d.time_limit_min ? d.time_limit_min + ' phút' : 'không giới hạn'}</b></span>`);
+    for (const [t, n] of Object.entries(d.types)) chips.push(`<span class="chip">${esc(TYPE[t])}: <b>${n}</b></span>`);
+  }
+  if (d.source) chips.push(`<span class="chip">Nguồn: <b>${esc(d.source)}</b></span>`);
+  (d.tags || []).forEach(t => chips.push(`<span class="chip">#${esc(t)}</span>`));
+  let h = `<h1>${esc(d.title)}</h1><div class="chips">${chips.join('')}</div>`;
+  if (!d.valid) {
+    h += `<div class="card errors"><b>Đề chưa hợp lệ</b> — sửa <code>quiz.toml</code> (app tự tải lại khi lưu):
+      <ul>${d.errors.map(e => `<li>${esc(e)}</li>`).join('')}</ul></div>`;
+    app.innerHTML = h; return;
+  }
+  const st = d.stats;
+  const pct = v => v === null || v === undefined ? '—' : v + '%';
+  h += `<div class="row">
+      <button class="primary" onclick="qj.start('practice')">Luyện tập</button>
+      <button onclick="qj.start('exam')">Thi thử${d.time_limit_min ? ' · ' + d.time_limit_min + ' phút' : ''}</button>
+      <button onclick="qj.start('retry')" ${st.last_wrong.length ? '' : 'disabled'}>Làm lại câu sai (${st.last_wrong.length})</button>
+      <button onclick="qj.start('srs')" ${d.due ? '' : 'disabled'}>Ôn tập hôm nay (${d.due})</button>
+      <button onclick="qj.pinned()" title="Trang các câu đã ghim của đề (F9)">📌 Câu đã ghim (${d.pinned || 0})</button>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="v">${st.attempts}</div><div class="l">lượt đã nộp</div></div>
+      <div class="stat"><div class="v">${pct(st.best)}</div><div class="l">tốt nhất</div></div>
+      <div class="stat"><div class="v">${pct(st.last)}</div><div class="l">gần nhất</div></div>
+      <div class="stat"><div class="v">${pct(st.avg)}</div><div class="l">trung bình</div></div>
+    </div>
+    <div class="card"><b>Đáp án</b>${keyBar(d.keys)}
+      ${d.flags ? `<div class="flag">⚑ ${d.flags} câu bị gắn cờ nghi đáp án sai — xem ở trang xem lại.</div>` : ''}
+      <div class="hint">Luyện tập: chấm ngay từng câu. Thi thử: tính giờ, nộp một lần. Sau khi chấm, bấm ✓ để xác nhận
+      những đáp án bạn đã kiểm chứng.</div></div>`;
+  h += srsCard(d) + topicCard(d);
+  if (d.description) h += `<div class="card md">${md(d.description)}</div>`;
+  if (d.hard && d.hard.length) {
+    h += `<div class="card"><b>Câu hay sai</b><div class="hint">${d.hard.map(x =>
+      `Câu ${x.n} (${esc(x.id)}): đúng ${x.correct}/${x.seen}`).join(' · ')}</div></div>`;
+  }
+  app.innerHTML = h;
+  window.scrollTo(0, 0);
+}
+
+function topicCard(d) {
+  if (!d.topics || !d.topics.length) return '';
+  const rows = d.topics.map(t => {
+    const r = t.rate, col = r === null ? 'var(--muted)' : r >= 80 ? 'var(--ok)' : r >= 50 ? 'var(--part)' : 'var(--bad)';
+    return `<tr><td>${t.name ? esc(t.name) + ' ' : ''}<code class="muted">${esc(t.tag)}</code></td><td>${t.n} câu</td>
+      <td style="color:${col};font-weight:600">${r === null ? '—' : r + '%'}</td>
+      <td class="muted">${t.seen ? `${t.correct}/${t.seen} lần đúng` : 'chưa làm'}</td>
+      <td><button class="small" onclick="qj.start('tag:${esc(t.tag)}')">Luyện</button></td></tr>`;
+  }).join('');
+  return `<div class="card"><b>Theo chủ đề</b><table class="match topics">${rows}</table>
+    <div class="hint">Tỉ lệ đúng tính trên mọi lượt đã nộp. Bấm “Luyện” để làm riêng các câu của chủ đề đó.</div></div>`;
+}
+
+function srsCard(d) {
+  const b = d.boxes || {}, tot = Math.max(1, d.unseen, ...Object.values(b));
+  const col = (label, n, cls) => `<div class="${cls || ''}" title="${esc(label)}: ${n} câu"><b>${n}</b>
+    <span style="height:${Math.round(46 * n / tot)}px"></span>${esc(label)}</div>`;
+  return `<div class="card"><div class="row"><b class="grow">Ôn tập ngắt quãng</b>
+      <span class="muted">${d.due ? `<b style="color:var(--accent)">${d.due}</b> câu đến hạn hôm nay` : 'Hôm nay không có câu đến hạn'}
+      · ${d.noted} câu có ghi chú</span></div>
+    <div class="boxes">${col('Chưa học', d.unseen, 'unseen')}${[1, 2, 3, 4, 5].map(k => col('Hộp ' + k, b[k] || 0)).join('')}</div>
+    <div class="hint">Mỗi lần nộp bài, câu đúng lên một hộp (ôn lại sau 1 · 2 · 4 · 8 · 16 ngày), câu sai về hộp 1.
+      Bấm 📌 Ghim ở một câu để lưu nó vào trang <a href="#" onclick="qj.pinned();return false">Câu đã ghim</a>
+      và ôn ngay hôm nay.</div></div>`;
+}
+
+// ---------------------------------------------------------------- làm bài
+function optionList(q, kind, chosen) {
+  return `<div class="opts">${q.options.map((o, k) => {
+    const on = kind === 'radio' ? chosen === o.i : (chosen || []).includes(o.i);
+    return `<label class="opt ${on ? 'sel' : ''}"><input type="${kind}" name="q_${esc(q.id)}" value="${o.i}" ${on ? 'checked' : ''}
+      onchange="changed('${esc(q.id)}')"><span class="letter">${String.fromCharCode(65 + k)}.</span>
+      <span class="md">${md(o.text, true)}</span></label>`;
+  }).join('')}</div>`;
+}
+
+function inputFor(q, r) {
+  if (q.type === 'single') return optionList(q, 'radio', r);
+  if (q.type === 'multiple') return optionList(q, 'checkbox', r) + `<div class="hint">Chọn tất cả đáp án đúng.</div>`;
+  if (q.type === 'numeric' || q.type === 'short') {
+    const ph = q.type === 'numeric' ? 'Nhập số (vd 0.5, 0,5, 1.5e-3, 3/4)' : 'Nhập đáp án';
+    return `<div style="margin-top:8px"><input class="text" id="in_${esc(q.id)}" value="${esc(r ?? '')}" placeholder="${ph}"
+      oninput="changed('${esc(q.id)}')" onkeydown="if(event.key==='Enter'){event.preventDefault();enterKey('${esc(q.id)}')}">
+      ${q.unit ? `<span class="unit">${esc(q.unit)}</span>` : ''}</div>`;
+  }
+  if (q.type === 'matching') {
+    r = r || {};
+    return `<table class="match">${q.lefts.map(l => `<tr><td class="md">${md(l.text, true)}</td><td>
+      <select id="m_${esc(q.id)}_${l.i}" onchange="changed('${esc(q.id)}')"><option value="">— Chọn —</option>
+      ${q.choices.map(c => `<option value="${esc(c)}" ${r[l.i] === c ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select></td></tr>`).join('')}</table>`;
+  }
+  return '';
+}
+
+function readResp(q) {
+  const id = q.id;
+  if (q.type === 'single') {
+    const el = document.querySelector(`input[name="q_${CSS.escape(id)}"]:checked`);
+    return el ? +el.value : null;
+  }
+  if (q.type === 'multiple')
+    return [...document.querySelectorAll(`input[name="q_${CSS.escape(id)}"]:checked`)].map(e => +e.value);
+  if (q.type === 'numeric' || q.type === 'short') {
+    const el = document.getElementById('in_' + id); return el ? el.value : '';
+  }
+  if (q.type === 'matching') {
+    const out = {};
+    q.lefts.forEach(l => { const el = document.getElementById(`m_${id}_${l.i}`); if (el && el.value) out[l.i] = el.value; });
+    return out;
+  }
+  return null;
+}
+
+function isAnswered(v) {
+  if (v === null || v === undefined || v === '') return false;
+  if (Array.isArray(v)) return v.length > 0;
+  if (typeof v === 'object') return Object.keys(v).length > 0;
+  return String(v).trim() !== '';
+}
+
+function changed(id) {
+  const q = S.byId[id];
+  S.responses[id] = readResp(q);
+  if (q.type === 'single' || q.type === 'multiple') {
+    document.querySelectorAll(`input[name="q_${CSS.escape(id)}"]`).forEach(e => e.closest('.opt').classList.toggle('sel', e.checked));
+  }
+  updateNav();
+  clearTimeout(S.saveT);
+  S.saveT = setTimeout(() => qj && qj.save(JSON.stringify(S.responses)), 600);
+}
+
+function enterKey(id) { if (S.mode !== 'exam' && !S.checked[id]) checkOne(id); }
+
+function updateNav() {
+  let done = 0;
+  S.questions.forEach(q => {
+    const a = document.getElementById('nav_' + q.id);
+    const chk = S.checked[q.id];
+    const ans = isAnswered(S.responses[q.id]);
+    if (ans || chk) done++;
+    if (!a) return;
+    a.className = chk ? chk.grade.status : (ans ? 'done' : '');
+  });
+  const p = document.getElementById('prog');
+  if (p) p.style.width = (100 * done / S.questions.length) + '%';
+  const c = document.getElementById('count');
+  if (c) c.textContent = `${done}/${S.questions.length} câu`;
+}
+
+function showAttempt(d) {
+  stopTimer(); RV = null; PV = null;
+  BASE = d.base || '';
+  S = {mode: d.mode, questions: d.questions, responses: d.responses || {}, checked: d.checked || {}, byId: {},
+       limit: d.time_limit_sec, started: d.started_ms, submitted: false};
+  d.questions.forEach(q => S.byId[q.id] = q);
+  const exam = d.mode === 'exam';
+  let h = `<div class="bar"><div class="row"><span class="title grow">${esc(d.title)}</span>
+      <span class="badge">${esc(MODE[d.mode])}</span><span class="muted" id="count"></span>
+      <span class="timer" id="timer"></span>
+      ${exam ? `<button class="primary" onclick="submitAll(false)">Nộp bài</button>`
+             : `<button class="primary" onclick="submitAll(false)">Kết thúc</button>`}
+      <button onclick="leave()">Thoát</button></div>
+    <div class="progress"><div id="prog"></div></div>
+    <div class="nav">${d.questions.map((q, i) => `<a id="nav_${esc(q.id)}" href="#q_${esc(q.id)}">${i + 1}</a>`).join('')}</div></div>`;
+  d.questions.forEach((q, i) => {
+    h += `<div class="card q" id="q_${esc(q.id)}"><div class="qhead"><b>Câu ${i + 1}</b><span>${esc(TYPE[q.type])}</span>
+        <span>· ${q.points} điểm</span></div>
+      <div class="qtext">${md(q.text)}</div><div class="qin">${inputFor(q, S.responses[q.id])}</div>
+      <div class="qres"></div>
+      ${exam ? '' : `<div class="qfoot"><button class="small" id="chk_${esc(q.id)}" onclick="checkOne('${esc(q.id)}')">Kiểm tra</button>
+        <span class="hint">hoặc Enter</span></div>`}</div>`;
+  });
+  app.innerHTML = h;
+  Object.entries(S.checked).forEach(([id, item]) => showChecked(id, item));
+  updateNav();
+  window.scrollTo(0, 0);
+  tick();
+  timerId = setInterval(tick, 500);
+}
+
+function tick() {
+  if (!S) return;
+  const el = document.getElementById('timer');
+  const spent = (Date.now() - S.started) / 1000;
+  if (S.limit > 0) {
+    const left = S.limit - spent;
+    if (el) { el.textContent = '⏱ ' + fmtTime(left); el.classList.toggle('low', left < 60); }
+    if (left <= 0 && !S.submitted) submitAll(true);
+  } else if (el) {
+    el.textContent = fmtTime(spent);
+  }
+}
+
+function lock(id) {
+  const card = document.getElementById('q_' + id);
+  card.querySelector('.qin').classList.add('locked');
+  card.querySelectorAll('.qin input, .qin select').forEach(e => e.disabled = true);
+}
+
+function checkOne(id) {
+  if (!qj || S.checked[id]) return;
+  const q = S.byId[id];
+  const resp = readResp(q);
+  if (!isAnswered(resp)) { flash(id, 'Chưa trả lời câu này.'); return; }
+  qj.check(id, JSON.stringify(resp), res => {
+    const item = JSON.parse(res);
+    if (item.error) { flash(id, item.error); return; }
+    S.checked[id] = item;
+    S.responses[id] = resp;
+    showChecked(id, item);
+    updateNav();
+  });
+}
+
+function flash(id, msg) {
+  const r = document.querySelector(`#q_${CSS.escape(id)} .qres`);
+  r.innerHTML = `<div class="feedback-msg" style="margin-top:8px">${esc(msg)}</div>`;
+}
+
+function showChecked(id, item) {
+  lock(id);
+  const card = document.getElementById('q_' + id);
+  card.classList.add(item.grade.status);
+  const btn = document.getElementById('chk_' + id);
+  if (btn) btn.closest('.qfoot').remove();
+  card.querySelector('.qin').innerHTML = reviewBody(item);
+  card.querySelector('.qres').innerHTML = reviewFoot(item, false);
+}
+
+function submitAll(auto) {
+  if (!S || S.submitted || !qj) return;
+  S.questions.forEach(q => { if (!S.checked[q.id]) S.responses[q.id] = readResp(q); });
+  const left = S.questions.filter(q => !S.checked[q.id] && !isAnswered(S.responses[q.id])).length;
+  if (!auto && S.mode === 'exam' && left &&
+      !askConfirm('submit', `Còn ${left} câu chưa trả lời. Vẫn nộp bài?`, 'Nộp', 'submitAll(false)')) return;
+  S.submitted = true;
+  stopTimer();
+  qj.submit(JSON.stringify(S.responses), !!auto);
+}
+
+// confirm() của trình duyệt chặn luồng giao diện Qt → dùng hộp xác nhận trong trang: gọi lần 1 hiện hộp,
+// bấm nút đồng ý gọi lại hàm (lần 2) thì mới thực hiện.
+let pendingConfirm = null;
+function askConfirm(key, msg, yesLabel, yesCall) {
+  const old = document.getElementById('cfm');
+  if (pendingConfirm === key) { pendingConfirm = null; if (old) old.remove(); return true; }
+  pendingConfirm = key;
+  if (old) old.remove();
+  document.querySelector('.bar').insertAdjacentHTML('beforeend', `<div id="cfm" class="card" style="margin:8px 0 0">${esc(msg)}
+    <button class="small primary" onclick="${yesCall}">${esc(yesLabel)}</button>
+    <button class="small" onclick="pendingConfirm=null;this.parentNode.remove()">Làm tiếp</button></div>`);
+  return false;
+}
+
+function submitFailed(msg) {
+  if (S) S.submitted = false;
+  showError(msg);
+}
+
+function leave() {
+  if (!S) return;
+  const touched = Object.keys(S.checked).length || S.questions.some(q => isAnswered(S.responses[q.id]));
+  if (touched && !askConfirm('leave', 'Thoát và bỏ lượt đang làm? Các câu trả lời sẽ không được lưu.', 'Bỏ lượt', 'leave()'))
+    return;
+  stopTimer(); S = null; qj && qj.leave();
+}
+
+// ---------------------------------------------------------------- xem lại
+function reviewBody(it) {
+  let h = '';
+  if (it.type === 'single' || it.type === 'multiple') {
+    h += `<div class="opts">${it.options.map((o, k) => {
+      let cls = '', mark = '';
+      if (o.correct && o.chosen) { cls = 'is-right'; mark = '✓ đã chọn, đúng'; }
+      else if (o.correct) { cls = 'is-right'; mark = '✓ đáp án đúng'; }
+      else if (o.chosen) { cls = 'is-wrong'; mark = '✗ đã chọn'; }
+      return `<div class="opt ${cls}"><span class="letter">${String.fromCharCode(65 + k)}.</span>
+        <span><span class="md">${md(o.text, true)}</span>${o.chosen && o.feedback ? `<div class="fb">${md(o.feedback, true)}</div>` : ''}</span>
+        <span class="mark">${mark}</span></div>`;
+    }).join('')}</div>`;
+  } else if (it.type === 'matching') {
+    h += `<table class="match">${it.pairs.map(p => `<tr><td class="md">${md(p.left, true)}</td>
+      <td>${p.ok ? `<span class="verdict correct">✓</span> ${esc(p.chosen)}`
+        : `<span class="verdict wrong">✗</span> ${p.chosen ? `<s>${esc(p.chosen)}</s> → ` : '<span class="muted">(bỏ trống)</span> → '}<b>${esc(p.right)}</b>`}</td></tr>`).join('')}</table>`;
+  } else {
+    h += `<div class="ans"><span class="k">Bạn trả lời</span><span>${esc(it.response_text)}</span>
+      <span class="k">Đáp án</span><span class="md">${md(it.key_text, true)}</span></div>`;
+  }
+  return h;
+}
+
+function reviewFoot(it, full) {
+  const g = it.grade;
+  let h = `<div class="qfoot"><span class="verdict ${g.status}">${STATUS[g.status]}</span>
+    <span class="muted">${+g.score.toFixed(3)}/${g.max} điểm</span>
+    ${g.message ? `<span class="feedback-msg">— ${md(g.message, true)}</span>` : ''}</div>`;
+  if (it.explanation) h += `<div class="expl md"><b>Giải thích.</b> ${md(it.explanation)}</div>`;
+  if (it.note) h += `<div class="note md"><b>📝 Ghi chú của bạn.</b> ${md(it.note)}</div>`;
+  if (it.flag) h += `<div class="flag">⚑ ${esc(it.flag)}</div>`;
+  h += `<div class="qfoot"><span class="src ${it.key_source}">${KEYSRC[it.key_source]}</span>
+    ${it.key_source === 'user'
+      ? `<button class="small link" onclick="qj.confirm('${esc(it.id)}', false)">Bỏ xác nhận</button>`
+      : `<button class="small" onclick="qj.confirm('${esc(it.id)}', true)">✓ Đáp án đúng</button>`}
+    ${it.flag ? `<button class="small link" onclick="qj.flag('${esc(it.id)}', '')">Bỏ cờ</button>`
+              : `<button class="small" onclick="qj.flag('${esc(it.id)}', 'Người dùng nghi đáp án sai')">⚑ Nghi sai</button>`}
+    <span class="grow"></span>${srsBadge(it.srs)}
+    ${pinButton(it)}
+    <button class="small" onclick="qj.note('${esc(it.id)}')">📝 ${it.note ? 'Sửa ghi chú' : 'Ghi chú'}</button>
+    <button class="small" onclick="qj.ask('${esc(it.id)}')">Hỏi AI</button></div>`;
+  return h;
+}
+
+function pinButton(it) {
+  return `<button class="small" onclick="qj.pin('${esc(it.id)}', ${it.pinned ? 'false' : 'true'})"
+    title="${it.pinned ? 'Bỏ khỏi trang Câu đã ghim' : 'Lưu câu vào trang Câu đã ghim (F9) và đưa vào ôn ngay hôm nay'}"
+    >${it.pinned ? '📌 Bỏ ghim' : '📌 Ghim'}</button>`;
+}
+
+function srsBadge(s) {
+  if (!s) return '';
+  const [y, m, d] = (s.due || '').split('-');
+  const today = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);  // giờ máy
+  const when = s.due <= today ? 'đến hạn' : `ôn lại ${d}/${m}`;
+  return `<span class="srs" title="Hộp Leitner ${s.box}/5">Hộp ${s.box} · ${when}</span>`;
+}
+
+function focusQuestion(id) {
+  const el = document.getElementById('q_' + id);
+  if (!el) return false;
+  el.scrollIntoView({block: 'start'});
+  el.classList.add('focus');
+  setTimeout(() => el.classList.remove('focus'), 1400);
+  return true;
+}
+
+function showReview(d) {
+  stopTimer(); S = null; PV = null; RV = d; BASE = d.base || '';
+  renderReview();
+}
+
+function ring(p) {
+  const r = 40, c = 2 * Math.PI * r, col = p >= 80 ? 'var(--ok)' : p >= 50 ? 'var(--part)' : 'var(--bad)';
+  return `<svg class="ring" viewBox="0 0 96 96"><circle cx="48" cy="48" r="${r}" fill="none" stroke="var(--soft)" stroke-width="9"/>
+    <circle cx="48" cy="48" r="${r}" fill="none" stroke="${col}" stroke-width="9" stroke-linecap="round"
+      stroke-dasharray="${c * p / 100} ${c}" transform="rotate(-90 48 48)"/>
+    <text x="48" y="54" text-anchor="middle" font-size="19" font-weight="700" fill="var(--fg)">${Math.round(p)}%</text></svg>`;
+}
+
+function renderReview() {
+  const d = RV, r = d.result;
+  const cnt = {correct: 0, partial: 0, wrong: 0, blank: 0, invalid: 0};
+  d.items.forEach(it => cnt[it.grade.status]++);
+  const flagged = d.items.filter(it => it.flag).length;
+  const shown = d.items.filter(it => rvFilter === 'all' ? true
+    : rvFilter === 'wrong' ? it.grade.status !== 'correct'
+    : rvFilter === 'flag' ? !!it.flag : it.key_source === 'claude');
+  let h = `<div class="bar"><div class="row"><span class="title grow">${esc(d.title)}</span>
+      <span class="badge">${esc(MODE[d.mode] || d.mode)}</span>
+      <button onclick="qj.start('${d.mode === 'retry' ? 'practice' : d.mode}')">Làm lại</button>
+      <button onclick="qj.start('retry_from:${esc(d.id)}')" ${cnt.correct === d.items.length ? 'disabled' : ''}>Làm lại câu sai</button>
+      <button onclick="qj.leave()">Tổng quan</button></div>
+    <div class="nav">${d.items.map(it => `<a class="${it.grade.status}" href="#q_${esc(it.id)}">${it.n}</a>`).join('')}</div></div>
+    <div class="card score">${ring(r.percent)}<div><div class="big">${+r.score.toFixed(2)} / ${r.max} điểm</div>
+      <div class="muted">${d.when}${d.duration ? ' · làm trong ' + fmtTime(d.duration) : ''}${d.late ? ' · <b>hết giờ, tự nộp</b>' : ''}</div>
+      <div class="legend" style="margin-top:6px"><span><i class="dot" style="background:var(--ok)"></i>${cnt.correct} đúng</span>
+        <span><i class="dot" style="background:var(--part)"></i>${cnt.partial} một phần</span>
+        <span><i class="dot" style="background:var(--bad)"></i>${cnt.wrong + cnt.invalid} sai</span>
+        <span><i class="dot" style="background:var(--blank)"></i>${cnt.blank} bỏ trống</span></div></div></div>
+    <div class="tabs">${[['all', 'Tất cả'], ['wrong', 'Chưa đúng'], ['claude', 'Đáp án chưa xác nhận'], ['flag', `Gắn cờ (${flagged})`]]
+      .map(([k, l]) => `<button class="${rvFilter === k ? 'on' : ''}" onclick="rvFilter='${k}';renderReview()">${l}</button>`).join('')}</div>`;
+  if (!shown.length) h += `<div class="empty" style="margin-top:40px">Không có câu nào.</div>`;
+  shown.forEach(it => {
+    h += `<div class="card q ${it.grade.status}" id="q_${esc(it.id)}"><div class="qhead"><b>Câu ${it.n}</b>
+      <span>${esc(TYPE[it.type])}</span><span>· ${it.points} điểm</span><span class="muted">· ${esc(it.id)}</span></div>
+      <div class="qtext">${md(it.text)}</div><div class="locked">${reviewBody(it)}</div>${reviewFoot(it, true)}</div>`;
+  });
+  const y = window.scrollY;
+  app.innerHTML = h;
+  window.scrollTo(0, y);
+}
+
+// ---------------------------------------------------------------- trang con: câu đã ghim
+function showPinned(d) {
+  stopTimer(); S = null; RV = null; PV = d; BASE = d.base || '';
+  renderPinned();
+}
+
+function keyBody(it) {
+  // đáp án của câu (không có câu trả lời của người làm)
+  if (it.type === 'single' || it.type === 'multiple') return reviewBody(it);
+  if (it.type === 'matching')
+    return `<table class="match">${it.pairs.map(p => `<tr><td class="md">${md(p.left, true)}</td>
+      <td>→ <b>${esc(p.right)}</b></td></tr>`).join('')}</table>`;
+  return `<div class="ans"><span class="k">Đáp án</span><span class="md">${md(it.key_text, true)}</span></div>`;
+}
+
+function fmtDay(iso) {
+  const [y, m, d] = String(iso || '').slice(0, 10).split('-');
+  return d ? `${d}/${m}/${y}` : '';
+}
+
+function renderPinned() {
+  const d = PV, n = d.items.length;
+  let h = `<div class="bar"><div class="row"><span class="title grow">📌 Câu đã ghim — ${esc(d.title)}</span>
+      <button class="primary" onclick="qj.start('pinned')" ${n ? '' : 'disabled'}>Luyện ${n} câu đã ghim</button>
+      <button onclick="qj.leave()">Tổng quan</button></div>
+    ${n ? `<div class="nav">${d.items.map(it => `<a href="#q_${esc(it.id)}" title="${esc(it.id)}">${it.n}</a>`).join('')}</div>` : ''}</div>`;
+  if (!n) {
+    h += `<div class="empty" style="margin-top:18vh">Chưa ghim câu nào.<br><br>Sau khi làm bài, ở trang xem lại bấm
+      <b>📌 Ghim</b> ở một câu để lưu nó vào đây.</div>`;
+  } else {
+    h += `<div class="hint" style="margin:10px 0 0">${n} câu, theo thứ tự trong đề. Ghim được lưu riêng cho đề này — làm bài,
+      ôn tập hay chấm lại đều không xoá; chỉ mất khi bạn bấm <b>Bỏ ghim</b>.</div>`;
+  }
+  d.items.forEach(it => {
+    const done = it.seen ? `đã làm ${it.seen} lần, đúng ${it.correct}` : 'chưa làm';
+    h += `<div class="card q pin" id="q_${esc(it.id)}"><div class="qhead"><b>Câu ${it.n}</b>
+      <span>${esc(TYPE[it.type])}</span><span>· ${it.points} điểm</span><span class="muted">· ${esc(it.id)}</span>
+      <span class="grow"></span><span class="pinmeta">${it.pinned_at ? 'ghim ' + fmtDay(it.pinned_at) + ' · ' : ''}${done}</span></div>
+      <div class="qtext">${md(it.text)}</div><div class="locked">${keyBody(it)}</div>`;
+    if (it.explanation) h += `<div class="expl md"><b>Giải thích.</b> ${md(it.explanation)}</div>`;
+    if (it.note) h += `<div class="note md"><b>📝 Ghi chú của bạn.</b> ${md(it.note)}</div>`;
+    if (it.flag) h += `<div class="flag">⚑ ${esc(it.flag)}</div>`;
+    h += `<div class="qfoot"><span class="src ${it.key_source}">${KEYSRC[it.key_source]}</span>
+      <span class="grow"></span>${srsBadge(it.srs)}${pinButton(it)}
+      <button class="small" onclick="qj.note('${esc(it.id)}')">📝 ${it.note ? 'Sửa ghi chú' : 'Ghi chú'}</button>
+      <button class="small" onclick="qj.ask('${esc(it.id)}')">Hỏi AI</button></div></div>`;
+  });
+  const y = window.scrollY;
+  app.innerHTML = h;
+  window.scrollTo(0, y);
+}
+
+function updateItem(it) {
+  // sau khi xác nhận / gắn cờ: cập nhật một câu trong trang xem lại hoặc trang luyện tập
+  if (RV && !S) {
+    const k = RV.items.findIndex(x => x.id === it.id);
+    if (k >= 0) { RV.items[k] = it; renderReview(); }
+  } else if (S && S.checked[it.id]) {
+    S.checked[it.id] = it;
+    const card = document.getElementById('q_' + it.id);
+    if (card) card.querySelector('.qres').innerHTML = reviewFoot(it, false);
+  }
+}
+</script>
+</body>
+</html>

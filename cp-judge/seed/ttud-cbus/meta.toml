@@ -1,0 +1,5 @@
+title = "CBUS — Xe buýt đón trả khách"
+source = "ttud"
+tags = ["chap3-branch-and-bound", "backtracking"]
+time_limit_ms = 1000
+memory_mb = 256

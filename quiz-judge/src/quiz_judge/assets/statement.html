@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #6b7078; --border: #dcdcd8; --card: #f6f6f4;
+    --accent: #2f6feb; --code: #f3f3f1; --pre: #f7f7f5; --ac: #1a7f37; --warn: #9a6700;
+  }
+  body.dark {
+    --bg: #26272b; --fg: #e3e5e8; --muted: #9aa0a8; --border: #3a3c42; --card: #2e3035;
+    --accent: #5b9dff; --code: #1f2023; --pre: #1f2023; --ac: #3fb950; --warn: #d29922;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.6 "Noto Sans", "Inter", "Ubuntu", system-ui, sans-serif; }
+  #wrap { max-width: 920px; margin: 0 auto; padding: 18px 24px 40px; }
+  .title { font-size: 24px; font-weight: 600; margin: 4px 0 10px; }
+  .info { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; padding-bottom: 12px;
+    border-bottom: 1px solid var(--border); }
+  .chip { background: var(--card); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px;
+    font-size: 13px; color: var(--muted); }
+  .chip b { color: var(--fg); font-weight: 600; }
+  .chip.ok b { color: var(--ac); } .chip.warn b { color: var(--warn); }
+  .chip a { color: var(--accent); text-decoration: none; }
+  #body h1 { font-size: 20px; } #body h2 { font-size: 18px; }
+  #body h3, #body h4, #body h5 { font-size: 16px; margin: 20px 0 6px; }
+  #body p { margin: 8px 0; }
+  #body ul, #body ol { padding-left: 24px; }
+  #body code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 13.5px;
+    font-family: "JetBrains Mono", "Fira Code", "DejaVu Sans Mono", monospace; }
+  #body pre { background: var(--pre); border: 1px solid var(--border); border-radius: 6px; padding: 10px 12px;
+    overflow-x: auto; position: relative; }
+  #body pre code { background: none; padding: 0; font-size: 13.5px; }
+  #body pre .copy { position: absolute; top: 6px; right: 6px; font-size: 11.5px; padding: 1px 8px;
+    border: 1px solid var(--border); border-radius: 5px; background: var(--bg); color: var(--muted);
+    cursor: pointer; opacity: 0; transition: opacity .15s; }
+  #body pre:hover .copy { opacity: 1; }
+  #body a { color: var(--accent); }
+  #body table { border-collapse: collapse; margin: 10px 0; }
+  #body th, #body td { border: 1px solid var(--border); padding: 4px 10px; }
+  #body blockquote { margin: 8px 0; padding-left: 12px; border-left: 3px solid var(--accent); color: var(--muted); }
+  #body details { border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; margin: 10px 0; }
+  #body summary { cursor: pointer; color: var(--accent); }
+  #body hr { border: none; border-top: 1px solid var(--border); margin: 18px 0; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+  .empty { color: var(--muted); text-align: center; margin-top: 28vh; padding: 0 24px; }
+  .empty b { color: var(--fg); }
+</style>
+</head>
+<body>
+<div id="wrap"><div class="empty">Chọn một bài ở thư viện bên trái.</div></div>
+<script>
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function render(md) {
+  const maths = [];
+  const re = /(```[\s\S]*?```|`[^`\n]*`)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<![\s\\])\$(?!\d)/g;
+  const src = md.replace(re, (m, code, d1, d2, i1, i2) => {
+    if (code) return code;
+    const display = d1 !== undefined || d2 !== undefined;
+    maths.push({tex: d1 ?? d2 ?? i1 ?? i2, display});
+    return `@@MATH${maths.length - 1}@@`;
+  });
+  let html = DOMPurify.sanitize(marked.parse(src, {gfm: true, breaks: false}),
+                                {ADD_TAGS: ['details', 'summary']});
+  html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
+    const m = maths[+i];
+    try { return katex.renderToString(m.tex, {displayMode: m.display, throwOnError: false}); }
+    catch (e) { return esc(m.tex); }
+  });
+  return html;
+}
+
+function setTheme(dark) { document.body.classList.toggle('dark', !!dark); }
+
+function addCopyButtons() {
+  document.querySelectorAll('#body pre').forEach(pre => {
+    const b = document.createElement('button');
+    b.className = 'copy'; b.textContent = 'Copy';
+    b.onclick = () => {
+      const t = pre.querySelector('code') ? pre.querySelector('code').innerText : pre.innerText;
+      navigator.clipboard.writeText(t.replace(/\nCopy$/, '')).then(() => {
+        b.textContent = 'Đã copy'; setTimeout(() => b.textContent = 'Copy', 1200);
+      });
+    };
+    pre.appendChild(b);
+  });
+}
+
+// meta: {title, chips: [{label, value, cls, href}]}
+function showDoc(md, meta) {
+  meta = meta || {};
+  const chips = (meta.chips || []).map(c => {
+    const v = c.href ? `<a href="${esc(c.href)}">${esc(c.value)}</a>` : `<b>${esc(c.value)}</b>`;
+    return `<span class="chip ${esc(c.cls || '')}">${esc(c.label)}: ${v}</span>`;
+  }).join('');
+  const head = meta.title ? `<div class="title">${esc(meta.title)}</div>` : '';
+  const info = chips ? `<div class="info">${chips}</div>` : '';
+  document.getElementById('wrap').innerHTML = head + info + `<div id="body">${render(md || '')}</div>`;
+  addCopyButtons();
+  window.scrollTo(0, 0);
+}
+
+function showEmpty(html) {
+  document.getElementById('wrap').innerHTML = `<div class="empty">${html}</div>`;
+}
+</script>
+</body>
+</html>

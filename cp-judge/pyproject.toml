@@ -1,0 +1,33 @@
+[project]
+name = "cp-judge"
+version = "0.2.0"
+description = "Local VNOI-style judge + Claude Code engine for generating problems/tests (Vietnamese UI)"
+readme = "README.md"
+authors = [
+    { name = "VieHung" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "beautifulsoup4>=4.15.0",
+    "httpx>=0.28.1",
+    "markdownify>=1.2.4",
+    "pyside6>=6.12.0",
+    "tomli-w>=1.2.0",
+]
+
+[project.scripts]
+cpj = "cp_judge.cli:main"
+cp-judge = "cp_judge.app:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyflakes>=4.1.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

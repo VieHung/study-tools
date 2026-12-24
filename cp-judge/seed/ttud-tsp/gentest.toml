@@ -1,0 +1,17 @@
+[[group]]
+name = "nho"
+count = 4
+seed = 10
+args = ["--n", "6"]
+
+[[group]]
+name = "vua"
+count = 4
+seed = 20
+args = ["--n", "10", "--exact"]
+
+[[group]]
+name = "lon"
+count = 4
+seed = 30
+args = ["--n", "15", "--exact"]

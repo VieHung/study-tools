@@ -1,0 +1,102 @@
+title = "Tổng hợp — đủ 5 dạng câu hỏi (demo)"
+subject = "Demo"
+source = "Tự soạn để minh hoạ Quiz Judge"
+tags = ["demo"]
+description = """Đề minh hoạ mỗi dạng câu Quiz Judge chấm được:
+
+- **Một đáp án** / **Đúng–Sai** (radio) · **Nhiều đáp án** (checkbox, chấm từng phần)
+- **Điền số** (sai số, đơn vị, gõ `0,5` hay `1.5e-3` đều được) · **Điền ngắn** (chuẩn hoá khoảng trắng/hoa thường)
+- **Ghép cặp** (dropdown, có phương án nhiễu)"""
+time_limit_min = 10
+shuffle_options = true
+shuffle_questions = false
+
+[[questions]]
+id = "stable"
+type = "multiple"
+key_by = "claude"
+scoring = "partial"
+points = 2
+text = "Với cách cài đặt thông thường trên mảng, những thuật toán sắp xếp nào là **ổn định** (stable)?"
+options = [
+  { text = "Quick sort", feedback = "Bước phân hoạch đổi chỗ các phần tử ở xa nhau." },
+  { text = "Heap sort", feedback = "Vun đống không giữ thứ tự của các khoá bằng nhau." },
+  { text = "Merge sort", correct = true },
+  { text = "Insertion sort", correct = true },
+  { text = "Selection sort", feedback = "Phép đổi chỗ với phần tử nhỏ nhất có thể nhảy qua khoá bằng nhau." },
+]
+explanation = "Ổn định = hai phần tử có khoá bằng nhau giữ nguyên thứ tự ban đầu. Chấm từng phần: mỗi phương án đúng +½, mỗi phương án sai −⅓."
+
+[[questions]]
+id = "tcp"
+type = "single"
+key_by = "claude"
+text = "TCP là giao thức hướng kết nối (connection-oriented)."
+options = [
+  { text = "Đúng", correct = true },
+  { text = "Sai" },
+]
+explanation = "TCP thiết lập kết nối bằng bắt tay 3 bước trước khi truyền dữ liệu; UDP mới là connectionless."
+
+[[questions]]
+id = "shannon"
+type = "numeric"
+key_by = "claude"
+points = 2
+text = "Một kênh truyền có băng thông $B = 10$ MHz và tỉ số tín hiệu trên nhiễu 20 dB. Theo công thức Shannon, dung lượng kênh là bao nhiêu Mbps? (làm tròn 2 chữ số thập phân)"
+unit = "Mbps"
+answers = [
+  { value = 66.582, tol = 0.01 },
+  { value = 43.923, tol = 0.01, fraction = 0, feedback = "Bạn đã dùng SNR = 20 (chưa đổi dB sang lần)." },
+]
+explanation = "$\\text{SNR} = 10^{20/10} = 100 \\Rightarrow C = 10\\cdot 10^6 \\log_2(101) \\approx 66.58$ Mbps."
+
+[[questions]]
+id = "inv"
+type = "numeric"
+key_by = "claude"
+text = "Tính nghịch đảo modulo $17^{-1} \\bmod 101$ (số nguyên từ 0 đến 100)."
+answers = [{ value = 6 }]
+explanation = "$17 \\cdot 6 = 102 = 101 + 1$, nên $17^{-1} \\equiv 6 \\pmod{101}$."
+
+[[questions]]
+id = "subnet"
+type = "short"
+key_by = "claude"
+ignore_spaces = true
+text = "Một máy có địa chỉ `10.20.30.200/27`. Địa chỉ mạng (network address) chứa máy này là gì?"
+answers = [
+  { text = "10.20.30.192" },
+  { text = "10.20.30.192/27" },
+  { text = "10.20.30.223", fraction = 0, feedback = "Đây là địa chỉ quảng bá (broadcast) của mạng con." },
+]
+explanation = "/27 → mặt nạ `255.255.255.224`; $200 \\,\\&\\, 224 = 192$ nên địa chỉ mạng là `10.20.30.192` (dải .192–.223)."
+
+[[questions]]
+id = "uml"
+type = "matching"
+key_by = "claude"
+points = 2
+text = "Trong biểu đồ lớp UML, ghép cách viết thuộc tính với ý nghĩa của nó."
+pairs = [
+  { left = "`+ hoTen`", right = "Thuộc tính công khai" },
+  { left = "`# lop`", right = "Thuộc tính được bảo vệ" },
+  { left = "`- matKhau`", right = "Thuộc tính riêng tư" },
+  { left = "`/ tuoi`", right = "Suy ra được từ thuộc tính khác" },
+]
+distractors = ["Thuộc tính tĩnh (static)"]
+explanation = "`+` public, `#` protected, `-` private, `~` package; dấu `/` đánh dấu thuộc tính dẫn xuất (derived), vd tuổi suy ra từ ngày sinh. Thuộc tính tĩnh được **gạch chân**, không dùng ký hiệu riêng."
+
+[[questions]]
+id = "osi"
+type = "matching"
+key_by = "claude"
+scoring = "all_or_nothing"
+text = "Ghép mỗi giao thức với tầng tương ứng trong mô hình TCP/IP (đúng hết mới có điểm)."
+pairs = [
+  { left = "HTTP", right = "Ứng dụng" },
+  { left = "TCP", right = "Giao vận" },
+  { left = "IP", right = "Mạng" },
+  { left = "Ethernet", right = "Liên kết dữ liệu" },
+]
+distractors = ["Phiên"]

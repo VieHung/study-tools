@@ -1,0 +1,31 @@
+[project]
+name = "quiz-judge"
+version = "0.2.0"
+description = "Local quiz practice + auto-grading (single/multiple choice, numeric, short answer, matching) with Claude Code skills (Vietnamese UI)"
+readme = "README.md"
+authors = [
+    { name = "VieHung" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "pydantic>=2.9",
+    "pyside6>=6.12.0",
+    "tomli-w>=1.2.0",
+]
+
+[project.scripts]
+qj = "quiz_judge.cli:main"
+quiz-judge = "quiz_judge.app:main"
+
+[build-system]
+requires = ["uv_build>=0.12.16,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyflakes>=4.1.0",
+    "pytest>=9.2.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -1,0 +1,35 @@
+[[group]]
+name = "bien-n1"
+count = 1
+seed = 10
+args = ["--n", "1", "--exact"]
+
+[[group]]
+name = "k1"
+count = 2
+seed = 20
+args = ["--n", "5", "--exact", "--k", "1"]
+
+[[group]]
+name = "kn"
+count = 2
+seed = 30
+args = ["--n", "6", "--exact", "--k", "6"]
+
+[[group]]
+name = "nho"
+count = 5
+seed = 40
+args = ["--n", "6"]
+
+[[group]]
+name = "vua"
+count = 4
+seed = 50
+args = ["--n", "8", "--exact"]
+
+[[group]]
+name = "lon"
+count = 3
+seed = 60
+args = ["--n", "10", "--exact"]

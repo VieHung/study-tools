@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<link rel="stylesheet" href="vendor/katex/katex.min.css">
+<script src="vendor/katex/katex.min.js"></script>
+<script src="vendor/marked.min.js"></script>
+<script src="vendor/purify.min.js"></script>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1f2328; --muted: #6b7078; --border: #e3e3df; --card: #f6f6f4;
+    --accent: #2f6feb; --user-bg: #2f6feb; --user-fg: #ffffff; --code: #f0f0ee; --chip: #eef3fd;
+  }
+  body.dark {
+    --bg: #26272b; --fg: #e3e5e8; --muted: #9aa0a8; --border: #3a3c42; --card: #2e3035;
+    --accent: #5b9dff; --user-bg: #3b6fd8; --user-fg: #ffffff; --code: #1f2023; --chip: #2c3445;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--fg);
+    font: 14px/1.55 "Inter", "Noto Sans", "Ubuntu", system-ui, sans-serif; }
+  #log { padding: 12px 12px 24px; }
+  .empty { color: var(--muted); text-align: center; margin-top: 30vh; padding: 0 20px; }
+  .empty b { color: var(--fg); }
+  .msg { margin: 10px 0 14px; }
+  .user { display: flex; justify-content: flex-end; }
+  .user .bubble { background: var(--user-bg); color: var(--user-fg); border-radius: 14px 14px 4px 14px;
+    padding: 8px 12px; max-width: 88%; white-space: pre-wrap; word-wrap: break-word; }
+  .user .ctx { font-size: 11.5px; opacity: .8; margin-top: 4px; }
+  .bot { background: var(--card); border: 1px solid var(--border); border-radius: 4px 14px 14px 14px;
+    padding: 4px 14px 8px; }
+  .bot .body > :first-child { margin-top: 8px; }
+  .bot .body p { margin: 8px 0; }
+  .bot h1, .bot h2, .bot h3 { font-size: 15px; margin: 14px 0 6px; }
+  .bot h1 { font-size: 16.5px; }
+  .bot ul, .bot ol { padding-left: 22px; margin: 6px 0; }
+  .bot li { margin: 2px 0; }
+  .bot code { background: var(--code); padding: 1px 5px; border-radius: 4px; font-size: 12.5px;
+    font-family: "JetBrains Mono", "Fira Code", monospace; }
+  .bot pre { background: var(--code); padding: 10px; border-radius: 8px; overflow-x: auto; }
+  .bot pre code { padding: 0; background: none; }
+  .bot a { color: var(--accent); text-decoration: none; }
+  .bot a:hover { text-decoration: underline; }
+  .bot blockquote { margin: 6px 0; padding-left: 10px; border-left: 3px solid var(--accent); color: var(--muted); }
+  .bot table { border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+  .bot th, .bot td { border: 1px solid var(--border); padding: 4px 8px; }
+  .katex-display { overflow-x: auto; overflow-y: hidden; padding: 4px 0; }
+  .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 2px; }
+  .chip { background: var(--chip); border-radius: 999px; padding: 2px 10px; font-size: 12px; color: var(--muted);
+    max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status { color: var(--muted); font-size: 13px; margin: 8px 0 4px; display: flex; align-items: center; gap: 8px; }
+  .dots span { display: inline-block; width: 6px; height: 6px; margin-right: 3px; border-radius: 50%;
+    background: var(--accent); animation: blink 1.2s infinite ease-in-out; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes blink { 0%, 80%, 100% { opacity: .2; transform: scale(.8);} 40% { opacity: 1; transform: scale(1);} }
+  .foot { display: flex; justify-content: space-between; align-items: center; color: var(--muted);
+    font-size: 11.5px; margin-top: 6px; }
+  .foot button { background: none; border: 1px solid var(--border); color: var(--muted); border-radius: 6px;
+    padding: 1px 8px; font-size: 11.5px; cursor: pointer; }
+  .foot button:hover { color: var(--fg); }
+  .err { color: #d9534f; }
+  .cursor > :last-child::after, .cursor:empty::after { content: "▍"; color: var(--accent);
+    animation: blink 1s infinite; margin-left: 2px; }
+</style>
+</head>
+<body>
+<div id="log"></div>
+<script>
+const log = document.getElementById('log');
+let cur = null;       // phần tử câu trả lời đang stream
+let curText = '';
+let renderTimer = null;   // hẹn render lại câu đang stream (gộp nhiều delta làm một)
+let timer = null, t0 = 0;
+// Mỗi bài có một khung lịch sử riêng; giữ DOM đã render của vài bài gần nhất để đổi bài
+// qua lại không phải chạy lại marked + KaTeX (mỗi lần dựng lại sinh rất nhiều rác DOM mà
+// Chromium dọn chậm → renderer phình tới cả GB).
+let box = null;           // khung lịch sử đang hiện
+const boxes = new Map();  // key bài → {el, sig}, thứ tự = mới dùng gần nhất ở cuối
+const MAX_BOXES = 6;    // đủ cho vài tab đổi qua lại; trượt cache thì collectSoon() vẫn dọn rác
+const STREAM_RENDER_MS = 120;
+let gcTimer = null;
+
+// Dọn rác ngay sau khi đổi bài / trả lời xong (cần cờ --js-flags=--expose-gc, xem enable_renderer_gc).
+// Không có bước này, rác của DOM cũ chỉ được thu khi máy đã cạn RAM.
+function collectSoon() {
+  if (typeof window.gc !== 'function') return;
+  clearTimeout(gcTimer);
+  gcTimer = setTimeout(() => window.gc(), 500);
+}
+
+function esc(s) { return s.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function render(md) {
+  const maths = [];
+  const re = /(```[\s\S]*?```|`[^`\n]*`)|\$\$([\s\S]+?)\$\$|\\\[([\s\S]+?)\\\]|\\\(([\s\S]+?)\\\)|\$(?!\s)([^$\n]+?)(?<![\s\\])\$(?!\d)/g;
+  const src = md.replace(re, (m, code, d1, d2, i1, i2) => {
+    if (code) return code;
+    const display = d1 !== undefined || d2 !== undefined;
+    maths.push({tex: d1 ?? d2 ?? i1 ?? i2, display});
+    return `@@MATH${maths.length - 1}@@`;
+  });
+  let html = DOMPurify.sanitize(marked.parse(src, {gfm: true, breaks: false}));
+  html = html.replace(/@@MATH(\d+)@@/g, (_, i) => {
+    const m = maths[+i];
+    try { return katex.renderToString(m.tex, {displayMode: m.display, throwOnError: false}); }
+    catch (e) { return esc(m.tex); }
+  });
+  return html;
+}
+
+function atBottom() { return window.innerHeight + window.scrollY >= document.body.scrollHeight - 60; }
+function scrollEnd(force) { if (force || atBottom()) window.scrollTo(0, document.body.scrollHeight); }
+
+function setTheme(dark) { document.body.classList.toggle('dark', !!dark); }
+
+function emptyHtml(title) {
+  return `<div class="empty"><b>Hỏi Claude về bài đang đọc</b><br>${esc(title || '')}<br><br>
+    Bôi đen một đoạn trong PDF → <b>Hỏi</b> để hỏi về đoạn đó.<br>Công thức LaTeX được hiển thị đẹp.</div>`;
+}
+
+function showBox(el) {
+  box = el;
+  log.replaceChildren(el);
+}
+
+function ensureBox() {
+  if (!box) showBox(document.createElement('div'));
+  return box;
+}
+
+function userMsg(text, ctx) {
+  const d = document.createElement('div');
+  d.className = 'msg user';
+  d.innerHTML = `<div class="bubble">${esc(text)}${ctx ? `<div class="ctx">${esc(ctx)}</div>` : ''}</div>`;
+  return d;
+}
+
+function botMsg(md, meta) {
+  const d = document.createElement('div');
+  d.className = 'msg bot';
+  d.innerHTML = `<div class="body">${render(md)}</div>` + footer(meta);
+  d.dataset.md = md;
+  return d;
+}
+
+function footer(meta) {
+  return `<div class="foot"><span>${esc(meta || '')}</span><button onclick="copyMsg(this)">Chép</button></div>`;
+}
+
+function copyMsg(btn) {
+  const md = btn.closest('.bot').dataset.md || '';
+  const ta = document.createElement('textarea');
+  ta.value = md; document.body.appendChild(ta); ta.select();
+  document.execCommand('copy'); ta.remove();
+  btn.textContent = 'Đã chép'; setTimeout(() => btn.textContent = 'Chép', 1500);
+}
+
+function loadHistory(items, title, key) {
+  cur = null;
+  key = String(key ?? '');
+  const last = items[items.length - 1];
+  const sig = `${items.length}|${last ? last.t + '|' + last.a.length : ''}|${title || ''}`;
+  let e = boxes.get(key);
+  boxes.delete(key);
+  if (!e || e.sig !== sig) {
+    const el = document.createElement('div');
+    if (!items.length) el.innerHTML = emptyHtml(title);
+    for (const it of items) {
+      el.appendChild(userMsg(it.q, ''));
+      el.appendChild(botMsg(it.a, it.t));
+    }
+    e = {el, sig};
+  }
+  boxes.set(key, e);
+  while (boxes.size > MAX_BOXES) boxes.delete(boxes.keys().next().value);
+  showBox(e.el);
+  scrollEnd(true);
+  collectSoon();
+}
+
+// Khung đang hiện vừa có câu hỏi mới → bản cache không còn khớp lịch sử trong DB.
+function invalidateBox() {
+  for (const [k, e] of boxes) if (e.el === box) e.sig = null;
+}
+
+function ask(text, ctx) {
+  ensureBox();
+  invalidateBox();
+  if (box.querySelector('.empty')) box.innerHTML = '';
+  box.appendChild(userMsg(text, ctx));
+  cur = document.createElement('div');
+  cur.className = 'msg bot';
+  cur.innerHTML = `<div class="steps"></div><div class="status"><span class="dots"><span></span><span></span><span></span></span><span class="st">Đang gửi…</span></div><div class="body"></div>`;
+  box.appendChild(cur);
+  curText = '';
+  t0 = Date.now();
+  clearInterval(timer);
+  timer = setInterval(tick, 500);
+  scrollEnd(true);
+}
+
+let stLabel = 'Đang gửi…';
+function tick() {
+  if (!cur) return;
+  const st = cur.querySelector('.st');
+  if (st) st.textContent = `${stLabel} ${Math.round((Date.now() - t0) / 1000)}s`;
+}
+
+function status(label) {
+  if (!cur) return;
+  stLabel = label;
+  const s = cur.querySelector('.status');
+  if (s) s.style.display = 'flex';
+  tick();
+}
+
+function step(label) {
+  if (!cur) return;
+  const c = document.createElement('span');
+  c.className = 'chip'; c.textContent = label; c.title = label;
+  cur.querySelector('.steps').appendChild(c);
+  scrollEnd();
+}
+
+function textDelta(delta) {
+  if (!cur) return;
+  curText += delta;
+  const s = cur.querySelector('.status');
+  if (s) s.style.display = 'none';
+  // Render lại cả câu (marked + KaTeX) tối đa ~8 lần/giây thay vì mỗi khung hình.
+  if (!renderTimer) {
+    renderTimer = setTimeout(() => {
+      renderTimer = null;
+      if (!cur) return;
+      const b = cur.querySelector('.body');
+      b.innerHTML = render(curText);
+      b.classList.add('cursor');
+      scrollEnd();
+    }, STREAM_RENDER_MS);
+  }
+}
+
+function cancelRender() { clearTimeout(renderTimer); renderTimer = null; }
+
+function newSegment() { if (curText && !curText.endsWith('\n\n')) curText += '\n\n'; }
+
+function finish(md, meta) {
+  clearInterval(timer);
+  cancelRender();
+  if (!cur) return;
+  const steps = cur.querySelector('.steps');
+  cur.innerHTML = '';
+  if (steps && steps.children.length) cur.appendChild(steps);
+  cur.dataset.md = md;
+  const b = document.createElement('div');
+  b.className = 'body'; b.innerHTML = render(md);
+  cur.appendChild(b);
+  cur.insertAdjacentHTML('beforeend', footer(meta));
+  cur = null;
+  scrollEnd();
+  collectSoon();
+}
+
+function fail(msg) {
+  clearInterval(timer);
+  cancelRender();
+  if (!cur) return;
+  cur.querySelector('.status').innerHTML = `<span class="err">${esc(msg)}</span>`;
+  const b = cur.querySelector('.body');
+  b.classList.remove('cursor');
+  if (curText) b.innerHTML = render(curText);
+  cur = null;
+  collectSoon();
+}
+</script>
+</body>
+</html>

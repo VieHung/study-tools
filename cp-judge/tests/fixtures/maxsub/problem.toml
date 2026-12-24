@@ -1,0 +1,14 @@
+title = "Đoạn con tổng lớn nhất"
+source = "authored"
+url = ""
+time_limit_ms = 1000
+memory_mb = 256
+tags = ["chap4-dp"]
+checker = "tokens"
+solution = "main.cpp"
+status = "todo"
+
+[verified]
+level = "none"
+rounds = 0
+date = ""

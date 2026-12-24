@@ -1,0 +1,157 @@
+name: build
+
+on:
+  push:
+    branches: [public]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  PYTHONUTF8: "1"
+  UV_PYTHON: "3.12"
+  LINUX_LIBS: >-
+    xvfb libegl1 libgl1 libopengl0 libglib2.0-0 libdbus-1-3 libfontconfig1 libxkbcommon0 libxkbcommon-x11-0
+    libxcb-cursor0 libxcb-icccm4 libxcb-image0 libxcb-keysyms1 libxcb-randr0 libxcb-render-util0 libxcb-shape0
+    libxcb-xinerama0 libxcb-xkb1 libxcomposite1 libxdamage1 libxrandr2 libxtst6 libxkbfile1 libnss3 libnspr4 libcups2
+    poppler-utils desktop-file-utils fonts-noto-core
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2025]
+        app: [paper-reader, quiz-judge, cp-judge]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    defaults:
+      run:
+        shell: bash
+        working-directory: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends $LINUX_LIBS libasound2t64
+      - run: python -m pip install -q uv || pipx install uv
+      - run: uv sync --locked
+      - run: uv run --no-sync pyflakes src tests
+      - name: pytest
+        run: uv run --no-sync pytest -q --durations=5
+        env:
+          QT_QPA_PLATFORM: offscreen
+
+  package:
+    strategy:
+      fail-fast: false
+      matrix:
+        # 22.04: glibc cũ hơn → AppImage chạy được trên nhiều bản phân phối hơn
+        os: [ubuntu-22.04, windows-2025]
+        app: [paper-reader, quiz-judge, cp-judge]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq --no-install-recommends $LINUX_LIBS libasound2
+          curl -fsSL -o "$RUNNER_TEMP/appimagetool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          chmod +x "$RUNNER_TEMP/appimagetool"
+          echo "APPIMAGETOOL=$RUNNER_TEMP/appimagetool" >> "$GITHUB_ENV"
+      - if: runner.os == 'Windows'
+        run: test -f "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" || choco install innosetup -y --no-progress
+      - run: python3 -m pip install -q uv || python -m pip install -q uv || pipx install uv
+      - run: |
+          uv sync --locked --no-dev
+          uv pip install "pyinstaller==6.22.3"
+        working-directory: ${{ matrix.app }}
+      - name: Dựng
+        run: |
+          py=.venv/bin/python; [ "$RUNNER_OS" = Windows ] && py=.venv/Scripts/python.exe
+          "${{ matrix.app }}/$py" packaging/build.py ${{ matrix.app }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.app }}-${{ runner.os }}
+          path: out/*
+          if-no-files-found: error
+          compression-level: 0
+
+  # Chạy đúng file sẽ phát hành, trên máy không có mã nguồn / venv của dự án
+  smoke:
+    needs: package
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04, ubuntu-26.04, windows-2025]
+        app: [paper-reader, quiz-judge, cp-judge]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: ${{ matrix.app }}-${{ runner.os }}
+          path: out
+      - name: AppImage
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update -q
+          # chỉ màn hình ảo + thứ mà một máy desktop luôn có; còn lại phải nằm trong AppImage
+          sudo apt-get install -yq --no-install-recommends xvfb libegl1 libgl1 libfontconfig1 fonts-noto-core
+          chmod +x out/*.AppImage
+          command -v fusermount3 fusermount || export APPIMAGE_EXTRACT_AND_RUN=1
+          QT_OPENGL=software xvfb-run -a -s "-screen 0 1400x900x24" out/*.AppImage --self-test smoke > smoke.log 2>&1 || code=$?
+          cat smoke/result.json || true
+          [ -z "${code:-}" ] || { tail -50 smoke.log; exit $code; }
+      - name: Bộ cài Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = (Get-ChildItem out/*.exe)[0].FullName
+          Start-Process $setup -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait
+          $exe = Get-ChildItem "$env:LOCALAPPDATA\Programs\*\${{ matrix.app }}.exe"
+          $p = Start-Process $exe -ArgumentList '--self-test','smoke' -PassThru
+          if (-not $p.WaitForExit(300000)) { $p.Kill(); Write-Host 'Quá 5 phút' }
+          Get-Content smoke/result.json -Encoding utf8
+          if ($p.ExitCode -ne 0) { exit 1 }
+          $un = Get-ChildItem "$($exe.DirectoryName)\unins*.exe"
+          Start-Process $un -ArgumentList '/VERYSILENT' -Wait
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: smoke-${{ matrix.app }}-${{ matrix.os }}
+          path: |
+            smoke/*.png
+            smoke/result.json
+            smoke.log
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, smoke]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: "*-{Linux,Windows}"
+          path: out
+          merge-multiple: true
+      - run: |
+          cd out && ls -la && test "$(ls | wc -l)" = 6 && sha256sum * > SHA256SUMS.txt && cd ..
+          gh release create "$GITHUB_REF_NAME" out/* --title "$GITHUB_REF_NAME" --notes-file packaging/RELEASE_NOTES.md
+        env:
+          GH_TOKEN: ${{ github.token }}

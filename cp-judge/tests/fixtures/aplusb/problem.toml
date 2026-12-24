@@ -1,0 +1,14 @@
+title = "A cộng B"
+source = "pasted"
+url = ""
+time_limit_ms = 1000
+memory_mb = 256
+tags = ["demo"]
+checker = "tokens"
+solution = "main.cpp"
+status = "todo"
+
+[verified]
+level = "samples"
+rounds = 0
+date = ""
